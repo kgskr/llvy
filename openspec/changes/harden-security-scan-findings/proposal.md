@@ -6,7 +6,7 @@ Codex Security scan `ed4196b0-0a96-410c-a233-aa894da68f5f` reported three issues
 
 - Enforce login attempts per Vercel-normalized client IP with shared Postgres fixed-window counters; reject production login when trusted identity is unavailable.
 - Bind Blob token issuance and `/api/process` fetch/cleanup to Postgres upload reservations with an unguessable id and nonce.
-- Limit reservations to ten per account and fifty app-wide per 24-hour window.
+- Apply the shared reservation policy consolidated in `blob-processing-ownership`. The account-limit increase from the current ten to thirty is owned by `add-web-multi-replay-upload`; this change does not independently set a conflicting ceiling.
 - Reconcile expired uploads through a daily authenticated maintenance route, preserving every Blob referenced by a stored game.
 - Bound participant count, input JSON size/depth, retained diagnostic fields, and ingestion work before transactions.
 - Reject replay PUUID, Riot game name and tag line exceeding 512 UTF-8 bytes each before database writes, preserving the existing web/desktop invalid-replay failure and audit paths.
@@ -23,7 +23,7 @@ Codex Security scan `ed4196b0-0a96-410c-a233-aa894da68f5f` reported three issues
 
 ### Modified Capabilities
 
-Implemented requirements are consolidated in `openspec/specs`. Later Discord authentication replaced shared-password login and session-scoped upload allowances. This change remains active because tasks 6.9 and 6.10 still require production verification.
+Implemented requirements are consolidated in `openspec/specs`. Later Discord authentication replaced shared-password login and session-scoped upload allowances. The already-consolidated shared-budget requirement is excluded from this change's active `ADDED` delta without deleting the main requirement. This change remains active because tasks 6.9 and 6.10 still require production verification and its remaining deltas need a pre-archive reconciliation.
 
 ## Impact
 

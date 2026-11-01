@@ -4,6 +4,8 @@ This change introduced trusted ingress identity, pending-upload ownership and bo
 
 Later Discord authentication superseded shared-password login and session-scoped upload budgets. The completed task entries retain that development history; current behavior follows the main specs.
 
+The `Bound upload reservations with shared budgets` requirement already exists in the main `blob-processing-ownership` spec. Its duplicate `ADDED` block is excluded from this change; this does not remove the requirement. The current main limit remains ten until the implementation and required verification of `add-web-multi-replay-upload` are complete, after which that change alone synchronizes the thirty-account/fifty-global policy. Desktop follows the shared policy rather than defining another numeric ceiling.
+
 ## Decisions
 
 - Trust only Vercel's normalized client IP in production. PostgreSQL counters enforce per-IP and global OAuth budgets before provider work.
@@ -20,3 +22,9 @@ Normalized game versions and champion names have a fixed 256 UTF-8 byte ceiling 
 ## Remaining verification
 
 Confirm the required schema, CRON_SECRET and schedule on the target deployment, then observe real cleanup. Verify normalized ingress identity and shared budgets using actual PostgreSQL connections. Existing local and historical deployment results do not establish those observations. Deleted dated reports remain available in Git history.
+
+## Spec synchronization and archive order
+
+The web multi-upload change can complete independently of this change's outstanding production checks. Its archive applies the shared-budget `MODIFIED` requirement only after its own implementation and validation are complete. This change must not reintroduce the old ceiling or mark tasks 6.9 and 6.10 complete because that archive succeeded.
+
+Before this change's eventual archive, reconcile its remaining deltas with the main specs and later changes, retaining only actual outstanding spec operations. Other already-present `ADDED` requirements remain a separate pre-existing reconciliation task; the CLI rejects duplicate additions rather than silently overwriting them. Inspect the proposed synchronization in an isolated copy, preserve the then-current shared-budget requirement exactly once, and run strict validation before and after the real archive. Do not force archive, skip required synchronization, or treat this budget-only cleanup as proof that all remaining deltas are ready to archive.

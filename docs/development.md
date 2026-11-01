@@ -42,6 +42,24 @@ Node.js 24.x에서 `npm ci`로 의존성을 설치합니다.
 npx vitest run src/lib/champions.test.ts
 ```
 
+## 웹 다중 업로드 검사
+
+```bash
+npx vitest run 'src/app/(app)/upload' src/lib/pending-upload-store.integration.test.ts src/lib/desktop/desktop.integration.test.ts
+```
+
+선택 개수·파일 크기 경계, 순차 예약, 부분 성공·중복·실패, 수동 재시도와 재개, 빠른 중복 제출,
+시간 초과·페이지 해제·늦은 응답 차단을 검사합니다. 재시도·재개가 중단돼도 뒤쪽 파일의
+기존 실패·미실행 사유가 유지되고 다시 실행할 수 있는지 확인합니다. 컴포넌트 렌더링 검사에서는
+전송률의 실시간 알림 제외, 재로그인 경고, 불확실 결과 확인 링크, 재시도·계속 버튼 조건을 확인합니다.
+`upload-sdk.test.ts`는 설치된 Blob SDK를 외부 연결이 차단된 모의 HTTP 환경에서 실행해
+토큰 요청이 끝나지 않아도 큐 잠금이 풀리는지 확인합니다. 내장 `Response` 초기화 뒤 모의 HTTP
+처리기를 설치하므로 Node.js 26의 지연 초기화가 이를 교체하지 않습니다. 표준 검사 환경은 Node.js 24이며,
+SDK 단독 검사도 Node.js 24와 26의 새 프로세스에서 확인했습니다.
+공유 한도 검사는 계정 30/31회·전체 50/51회 경계, 기존 사용량·만료 보존, 웹/desktop 합산을 다룹니다.
+이 검사는 실제 브라우저 선택·Blob 서비스·운영 DB 검증을 대신하지 않습니다.
+격리 환경의 실제 다중 파일 업로드와 작은 화면 수용 검사는 [배포 안내](deployment.md#웹-다중-업로드-수용-검사)를 따릅니다.
+
 ## PostgreSQL·Redis 컨테이너 테스트
 
 Docker, Podman 등 사용 가능한 도구로 테스트용 PostgreSQL 17과 Redis 7 컨테이너를

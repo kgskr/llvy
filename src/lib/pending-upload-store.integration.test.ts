@@ -13,7 +13,7 @@ import {
   vi,
 } from "vitest";
 
-import { pendingUploads } from "@/db/schema";
+import { pendingUploads, requestBudgets } from "@/db/schema";
 import {
   client,
   db,
@@ -24,6 +24,7 @@ import {
 vi.mock("server-only", () => ({}));
 vi.mock("@/db", async () => ({ db: (await import("@/test/database")).db }));
 
+import { budgetKey } from "./request-budget";
 import { PENDING_UPLOAD_TTL_MS } from "./limits";
 import { hashNonce, replayPathname } from "./pending-upload";
 import {
@@ -126,13 +127,13 @@ describe("pending upload persistence", () => {
 
   it("enforces the account budget across concurrent reservations", async () => {
     const attempts = await Promise.allSettled(
-      Array.from({ length: 15 }, () =>
+      Array.from({ length: 35 }, () =>
         createPendingUpload("one-session", ownerActor),
       ),
     );
     expect(
       attempts.filter((result) => result.status === "fulfilled"),
-    ).toHaveLength(10);
+    ).toHaveLength(30);
     expect(
       attempts.filter((result) => result.status === "rejected"),
     ).toHaveLength(5);
@@ -143,6 +144,48 @@ describe("pending upload persistence", () => {
     expect(
       await createPendingUpload("another-account", another),
     ).toHaveProperty("uploadId");
+  });
+
+  it("keeps an existing ten-use window, permits twenty additional reservations and rolls back the thirty-first", async () => {
+    const resetAt = new Date(Date.now() + 60_000);
+    const key = budgetKey("upload:account", ownerActor.accountId);
+    await db.insert(requestBudgets).values([
+      { key, count: 10, resetAt },
+      { key: "upload:global", count: 10, resetAt },
+    ]);
+    for (let batch = 0; batch < 2; batch++)
+      for (let index = 0; index < 10; index++)
+        await createPendingUpload(`session-${batch}-${index}`, ownerActor);
+    const before = await db.select().from(requestBudgets);
+    expect(before.map((row) => row.count)).toEqual([30, 30]);
+    expect(
+      before.every((row) => row.resetAt.getTime() === resetAt.getTime()),
+    ).toBe(true);
+    await expect(
+      createPendingUpload("new-login", ownerActor),
+    ).rejects.toBeInstanceOf(UploadBudgetExceeded);
+    expect(await db.select().from(requestBudgets)).toEqual(before);
+    expect(await db.select().from(pendingUploads)).toHaveLength(20);
+  });
+
+  it("permits the fiftieth global reservation and rolls back the account debit on the next", async () => {
+    const resetAt = new Date(Date.now() + 60_000);
+    await db
+      .insert(requestBudgets)
+      .values({ key: "upload:global", count: 49, resetAt });
+    await createPendingUpload("fiftieth", ownerActor);
+    const before = await db
+      .select()
+      .from(requestBudgets)
+      .orderBy(requestBudgets.key);
+    expect(before.map((row) => row.count)).toEqual([1, 50]);
+    await expect(
+      createPendingUpload("fifty-first", ownerActor),
+    ).rejects.toBeInstanceOf(UploadBudgetExceeded);
+    expect(
+      await db.select().from(requestBudgets).orderBy(requestBudgets.key),
+    ).toEqual(before);
+    expect(await db.select().from(pendingUploads)).toHaveLength(1);
   });
 
   it("bounds total reservations even when a user creates fresh sessions", async () => {

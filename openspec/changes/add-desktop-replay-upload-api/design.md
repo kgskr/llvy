@@ -2,7 +2,7 @@
 
 기존 혼합 계획에서 서버 범위를 분리한 활성 설계다. 서버 API·기기 바인딩·DB 마이그레이션을 로컬 구현했으며 운영 적용과 외부 서비스 검증은 남아 있다. [앱 설계](../../../../llvy-uploader/openspec/changes/add-go-windows-replay-uploader/design.md)는 Go UI·파일·로컬 자격 증명·Windows 릴리스를 담당한다. 아래 클라이언트 관찰 동작은 서버 공개 계약의 요구이며 이 저장소에서 앱을 구현한다는 뜻이 아니다.
 
-현재 서버는 `/api/uploads`에서 예약과 nonce를 발급하고, `/api/blob/upload`에서 제한된 Blob 토큰을 발급한 뒤 `/api/process`에서 검증·파싱·저장한다. 브라우저 세션 쿠키와 현재 DB 계정/업로더·관리자 grant/오너 설정으로 권한을 판단한다. 업로드는 업로더·관리자·오너에게 허용되며 한 파일은 64 MiB 이하, 예약은 30분, 예약 한도는 계정별 10회·전체 50회/24시간이다. 실제 한도 키는 세션이 아닌 `upload:account`와 `upload:global`이다.
+현재 서버는 `/api/uploads`에서 예약과 nonce를 발급하고, `/api/blob/upload`에서 제한된 Blob 토큰을 발급한 뒤 `/api/process`에서 검증·파싱·저장한다. 브라우저 세션 쿠키와 현재 DB 계정/업로더·관리자 grant/오너 설정으로 권한을 판단한다. 업로드는 업로더·관리자·오너에게 허용되며 한 파일은 64 MiB 이하, 예약은 30분, 현재 로컬 구현의 예약 한도는 계정별 30회·전체 50회/24시간이다. 실제 한도 키는 세션이 아닌 `upload:account`와 `upload:global`이다. 계정 한도 30회 상향의 검증과 명세 동기화는 [웹 다중 업로드 변경](../add-web-multi-replay-upload/proposal.md)의 공통 예산 델타를 따른다.
 
 관련 구현은 `src/lib/session.ts`, `authority.ts`, `auth-store.ts`, `pending-upload-store.ts`, `upload-actor.ts`, `src/app/api/process/route.ts`다. 분리 전 웹 pending 행에는 기기 식별이나 재조회 가능한 처리 결과가 없었다. 현재 구현은 웹 공개 DTO를 보존하면서 기기 바인딩과 별도 데스크톱 작업 기록을 추가하고 공유 서비스를 사용한다.
 
@@ -134,7 +134,7 @@ reservation nonce는 DB에 hash만 남긴다. 응답 유실 복구를 위해 서
 - [Blob 서명 PUT의 실제 store 호환성] → 현재 SDK 타입은 확인했지만 배포 기능을 가정하지 않고 스테이징 계약 검증을 선행한다.
 - [인증 권한 확대 또는 기존 웹 회귀] → 별도 namespace/kind/scope를 사용하고 기존 URL/DTO/로그인에 영구 회귀 테스트를 둔다.
 - [회수 후 이미 발급한 Blob URL] → 발급 후 최대 5분 동안 바이트 전송은 가능할 수 있다. 새 승인과 최종 저장은 즉시 현재 DB 권한으로 차단하고 잔여 객체는 기존 정리 작업에 맡긴다.
-- [큰 큐와 작은 현재 한도] → 계정별 10회·전체 50회/24시간을 유지하며 명확한 중단/잔여 안내를 제공한다. 배치가 한도를 우회하지 않는다.
+- [큰 큐와 공유 한도] → `blob-processing-ownership`의 공통 계정·전체 예산 정책과 서버 안내값을 따르고 명확한 중단/잔여 안내를 제공한다. 배치가 한도를 우회하지 않는다.
 - [기기 토큰 회전 응답 유실] → 자동 재시도 대신 재로그인으로 복구해 재사용 감지 정책을 단순하고 검증 가능하게 유지한다.
 - [일반 Windows와 CI 환경 차이] → runner는 빌드/자동 테스트 증거로만 사용하고 사용자 권한·실제 LoL·DPI는 별도 검증한다.
 - [진행 중인 다른 OpenSpec changes] → 캐시 등 무관한 변경은 건드리지 않는다. `harden-security-scan-findings`의 미완료 외부 검증과 업로드 소유권 요구는 함께 재확인하되 이 change의 성공으로 완료 처리하지 않는다.

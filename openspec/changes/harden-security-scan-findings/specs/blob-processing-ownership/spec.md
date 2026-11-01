@@ -1,3 +1,5 @@
+The shared-budget requirement is already consolidated in `openspec/specs/blob-processing-ownership/spec.md` and is intentionally not repeated as an `ADDED` operation here. Its account-limit increase is owned by `add-web-multi-replay-upload`; removing the duplicate delta does not remove the main requirement or complete this change's pending production verification.
+
 ## ADDED Requirements
 
 ### Requirement: Processing requires a pending upload binding
@@ -41,15 +43,6 @@ The system SHALL mark a pending upload as consumed after successful processing, 
 
 - **WHEN** a client reuses a pending upload binding after it has already reached a terminal state
 - **THEN** the system rejects the request and does not fetch or delete the Blob again
-
-### Requirement: Bound upload reservations with shared budgets
-
-The system SHALL atomically consume Postgres reservation counters for the current login account and the whole application before creating an upload binding. Defaults SHALL permit ten reservations per account and fifty application-wide per 24-hour fixed window. An exhausted budget SHALL return HTTP 429. Abandoned uploads SHALL still consume reservations; a rejected budget transaction SHALL consume none. Repeated logins SHALL share the same account allowance while the global counter remains shared.
-
-#### Scenario: Exhausted reservation budget
-
-- **WHEN** either the account or global reservation budget is exhausted
-- **THEN** `/api/uploads` returns HTTP 429 without creating a pending-upload row
 
 ### Requirement: Enforce exact pending token issuance
 
