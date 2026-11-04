@@ -455,6 +455,58 @@ button {
   font-size: 0.9rem;
 }
 
+.tournament-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 16px;
+}
+
+.tournament-player {
+  min-width: 0;
+  display: grid;
+  gap: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 16px;
+}
+
+.tournament-player legend {
+  font-weight: 700;
+}
+.tournament-captain {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tournament-comment {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.stack > label,
+.tournament-fields > label,
+.tournament-player > label:not(.tournament-captain) {
+  display: grid;
+  gap: 6px;
+}
+.tournament-fields input,
+.tournament-fields select,
+.tournament-player select,
+.tournament-player textarea,
+form.stack > label > input,
+form.stack > input[type="search"] {
+  width: 100%;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--foreground);
+  background: var(--surface);
+  font: inherit;
+}
+.tournament-player input[type="radio"] {
+  width: auto;
+}
+
 /* Generic surfaces */
 .card {
   background: var(--surface);

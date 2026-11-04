@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
-import type { UploadState } from "./upload-file";
+import type { UploadState, UploadTarget } from "./upload-file";
 import type { QueueSnapshot } from "./upload-queue";
 
 const fixture = vi.hoisted(() => ({
@@ -25,7 +25,12 @@ vi.mock("./upload-queue", async (importOriginal) => {
 
 import UploadForm from "./upload-form";
 
-function render(states: UploadState[], busy = false) {
+function render(
+  states: UploadState[],
+  busy = false,
+  target?: UploadTarget,
+  contextError?: string,
+) {
   fixture.snapshot = {
     items: states.map((state, index) => ({
       id: String(index),
@@ -34,8 +39,9 @@ function render(states: UploadState[], busy = false) {
     })),
     busy,
     notice: "",
+    contextError,
   };
-  return renderToStaticMarkup(<UploadForm />);
+  return renderToStaticMarkup(<UploadForm target={target} />);
 }
 const button = (html: string, label: string) =>
   html.match(new RegExp(`<button[^>]*>${label}</button>`))?.[0];
@@ -50,6 +56,46 @@ const waiting: UploadState = {
 };
 
 describe("upload form state presentation", () => {
+  it("offers match correction without retry or continuation for rejected context", () => {
+    const target: UploadTarget = {
+      context: {
+        tournamentId: "cup",
+        kind: "official",
+        playedAt: "2026-10-15",
+        blue: { kind: "registered", teamId: "blue", rosterId: "b" },
+        red: { kind: "registered", teamId: "red", rosterId: "r" },
+      },
+    };
+    const error = "공식 경기 날짜가 대회 기간 밖입니다.";
+    const html = render(
+      [
+        {
+          kind: "succeeded",
+          gameId: "saved",
+          gamePath: "/tournaments/cup/games/saved",
+        },
+        {
+          kind: "failed",
+          message: error,
+          retryable: false,
+          contextInvalid: true,
+        },
+        waiting,
+      ],
+      false,
+      target,
+      error,
+    );
+    expect(html).toContain(error);
+    expect(html).toContain('href="/tournaments/cup/upload">경기 정보 수정</a>');
+    expect(html).toContain('href="/tournaments/cup/games/saved"');
+    expect(html).toContain("경기 정보 확인 필요");
+    expect(button(html, "실패 파일 재시도")).toBeUndefined();
+    expect(button(html, "남은 파일 계속")).toBeUndefined();
+    expect(html.match(/<input[^>]*type="file"[^>]*>/)?.[0]).toContain(
+      "disabled",
+    );
+  });
   it.each([37, 100])(
     "shows %s percent outside the live region without announcing a saved result",
     (progress) => {
@@ -85,6 +131,36 @@ describe("upload form state presentation", () => {
       } else {
         expect(html).not.toContain('href="/login');
       }
+    },
+  );
+
+  it.each(["official", "scrim"] as const)(
+    "returns an expired %s upload to its tournament after login",
+    (kind) => {
+      const html = render([{ ...failed, login: true }], false, {
+        context: {
+          tournamentId: "b13e8502-0c37-4b49-9f68-679c074f3103",
+          kind,
+          playedAt: "2026-11-01",
+          blue: {
+            kind: "registered",
+            teamId: "29eeae69-0171-426f-8bbb-03c741bd1253",
+            rosterId: "7c04cc78-dfa3-4ead-a598-4d6db7d39dfb",
+          },
+          red: {
+            kind: "registered",
+            teamId: "fd460bd6-be3b-473c-a8bf-d73eaf232220",
+            rosterId: "873ebff5-ef54-4149-b8dc-97602025d488",
+          },
+        },
+      });
+      const href = html.match(/href="([^"]+)"[^>]*>다시 로그인<\/a>/)?.[1];
+      expect(href).toBeDefined();
+      const login = new URL(href!, "https://llvy.invalid");
+      expect(login.pathname).toBe("/login");
+      expect(login.searchParams.get("redirectTo")).toBe(
+        "/tournaments/b13e8502-0c37-4b49-9f68-679c074f3103/upload",
+      );
     },
   );
 

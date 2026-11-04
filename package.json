@@ -22,9 +22,10 @@
     "test:auth-postgres": "node scripts/test-auth-postgres.mjs",
     "typecheck": "tsc --noEmit",
     "test:desktop-build": "node scripts/test-desktop-connect-build.mjs",
-    "check": "npm test && npm run lint && npm run typecheck && npm run build && npm run test:desktop-build && npm run format",
+    "check": "npm test && npm run lint && npm run typecheck && npm run build && npm run test:desktop-build && npm run test:tournament-ui && npm run format",
     "test:watch": "vitest",
-    "desktop:revoke-all": "node scripts/revoke-desktop-connections.mjs"
+    "desktop:revoke-all": "node scripts/revoke-desktop-connections.mjs",
+    "test:tournament-ui": "node scripts/test-tournament-ui.mjs"
   },
   "dependencies": {
     "@vercel/analytics": "^2.0.1",
@@ -49,6 +50,7 @@
     "eslint": "^9.39.4",
     "eslint-config-next": "~16.3.8",
     "pg": "^8.23.1",
+    "playwright": "1.62.1",
     "prettier": "^3.9.1",
     "typescript": "~6.0.3",
     "vitest": "~4.1.11"

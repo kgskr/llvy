@@ -41,6 +41,7 @@ export default async function AppLayout({
               <Link href="/upload">업로드</Link>
             ) : null}
             <Link href="/games">게임</Link>
+            <Link href="/tournaments">대회</Link>
             <Link href="/members">모임원</Link>
             {isAdmin ? <Link href="/admin">관리</Link> : null}
             {isAdmin ? <Link href="/admin/users">사용자 권한</Link> : null}

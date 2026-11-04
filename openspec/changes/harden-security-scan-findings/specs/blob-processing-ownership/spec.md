@@ -53,9 +53,11 @@ The system SHALL return `{uploadId, nonce, pathname, access}` from `/api/uploads
 - **WHEN** a token or process request uses a binding after its 30-minute expiry
 - **THEN** it is rejected without authorizing the requested object operation
 
+## MODIFIED Requirements
+
 ### Requirement: Reconcile expired uploads through authenticated daily maintenance
 
-The system SHALL schedule `/api/maintenance/uploads` daily at 03:00 UTC and require the exact Bearer CRON_SECRET. Missing or invalid credentials SHALL return HTTP 401. Each run SHALL reconcile at most fifty bindings more than 24 hours past expiry, atomically claim rows as `cleaning`, and permit reclaiming a claim older than ten minutes. It SHALL preserve every canonical Blob referenced by a stored game, delete only the exact reserved object in the configured store when unreferenced, remove successfully reconciled pending rows, and retain failed rows for retry. It SHALL also remove request-budget rows more than 24 hours past reset. Expiry SHALL be evaluated from timestamps rather than requiring a stored `expired` state.
+The system SHALL schedule `/api/maintenance/uploads` daily at 03:00 UTC and require the exact Bearer CRON_SECRET. Missing or invalid credentials SHALL return HTTP 401. Each run SHALL reconcile at most fifty bindings more than 24 hours past expiry, atomically claim rows as `cleaning`, and permit reclaiming a claim older than ten minutes. It SHALL preserve every canonical Blob referenced by a stored game, delete only the exact reserved object in the configured store when unreferenced, remove successfully reconciled pending rows, and retain failed rows for retry. It SHALL also remove request-budget rows more than 24 hours past reset. Expiry SHALL be evaluated from timestamps rather than requiring a stored `expired` state. Each Blob list/delete wait SHALL be bounded by the smaller of five seconds and the remaining fifty-second monotonic batch budget, with SDK cancellation and an independent timeout race. After the batch budget expires, the worker SHALL NOT admit another candidate or begin another Blob operation. Late Blob results SHALL NOT resume that worker's deletion, terminal auditing or reservation finalization. Timeout recovery SHALL reset only the matching current claim and preserve successful partial progress, replaced claims and previous terminal audit records. These bounds SHALL apply to row admission and Blob waits; they SHALL NOT be represented as a hard deadline for PostgreSQL queries or bookkeeping.
 
 #### Scenario: Committed original exists
 
@@ -71,3 +73,14 @@ The system SHALL schedule `/api/maintenance/uploads` daily at 03:00 UTC and requ
 
 - **WHEN** object listing or deletion fails, or a cleaning claim is interrupted
 - **THEN** the row remains retryable, immediately after a successful failure reset or after the ten-minute claim timeout
+
+#### Scenario: Blob request stalls or remains in retry backoff
+
+- **WHEN** a Blob list or delete does not settle before its allowed wait
+- **THEN** maintenance stops waiting, aborts the SDK request and retains the row for retry without recording a terminal event
+- **AND** a late list result cannot trigger a deletion and a late delete result cannot finalize the reservation
+
+#### Scenario: Batch budget is exhausted after partial progress
+
+- **WHEN** the fifty-second monotonic budget expires while some candidates remain
+- **THEN** already completed rows remain reconciled, a timed-out current claim follows exact-claim failure recovery, and later candidates remain unclaimed for a subsequent run

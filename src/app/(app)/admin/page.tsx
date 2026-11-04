@@ -229,7 +229,14 @@ export default async function AdminPage({
                   {unlinked.map((account) => (
                     <tr key={account.id}>
                       <td>{riotId(account.gameName, account.tagLine)}</td>
-                      <td>{account.gameCount}</td>
+                      <td>
+                        {account.gameCount}
+                        <span className="table-note">
+                          내전 {account.inhouseCount ?? account.gameCount} ·
+                          공식 {account.officialCount ?? 0} · 스크림{" "}
+                          {account.scrimCount ?? 0}
+                        </span>
+                      </td>
                       <td>
                         <LinkAccountForm
                           accountId={account.id}

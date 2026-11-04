@@ -32,6 +32,8 @@ refresh의 `429 rate_limited`는 토큰 교체 전에 반환한다. 앱은 이 �
 
 PUT 응답 유실 후 overwrite하지 않고 process로 존재를 확인한다. 정확한 HEAD 404만 `object_not_uploaded`이며 저장소 오류는 부재로 해석하지 않는다. 처리 응답 유실은 GET 상태로 복구한다. claim이 만료된 미확정 작업은 `outcome_unknown`으로 남고 자동 재처리하지 않는다. 결과는 예약 생성부터 7일, 상세 정리 후 멱등 tombstone은 기기 절대 만료까지 보존한다. Blob 정리는 기존 canonical 게임 확인 절차를 따른다.
 
+리플레이 유지보수 정책이 전송 후 저장을 거절해 롤백이 확인되면, 서버는 동일 기기·nonce·claim의 미완료 job/예약을 원자적으로 `pending`으로 복구하고 `503 temporarily_unavailable`, `Retry-After: 30`을 반환한다. 예약·선점 단계의 정책 거절에도 같은 오류와 대기 시간을 사용한다. 앱은 기존 상태 조회와 같은 예약 재시도 흐름을 사용하므로 claim·예약 만료 전에는 새 예약 한도나 Blob PUT을 추가로 요구하지 않는다. claim 변경·만료 시각 누락·2분 claim 만료·예약 만료·정리 선점·완료 결과·복구 실패·불확정 COMMIT에는 이 복구를 적용하지 않는다. 고정 v1 DTO·계약 파일은 변경하지 않았다.
+
 만료된 연결 요청은 예산 검사를 통과한 새 요청마다 최대 10개를 정리한 후 한 개를 생성한다. 만료 순서의 행 잠금과 SKIP LOCKED로 동시 작업의 중복 정리를 피하고 유효한 승인 요청을 보존한다. 일일 인증 maintenance도 최대 500개를 정리한다. 기기 credential·결과·멱등 기록의 보존 기간은 바꾸지 않는다.
 
 ## 배포 순서와 운영 회수
@@ -72,3 +74,9 @@ npm run desktop:revoke-all -- --apply --database-target db.example.invalid/llvy 
 연결 승인과 기기 해제는 실제 요청의 Host와 브라우저 Origin의 scheme/host/port를 대조하고 세션·동작별 CSRF 토큰을 확인한다. 운영에서는 HTTPS만 허용한다. Discord에 등록한 callback origin은 이 검사의 기준이 아니므로 www 웹 주소와 루트 callback 주소가 다르더라도 동일 출처의 정상 제출을 허용한다. 다른 출처·port, 누락되거나 변형된 Origin, 다른 세션/동작의 CSRF 토큰은 거부한다. 기능 활성 플래그와 업로더 이상 권한 검사는 그대로 적용한다.
 
 승인 폼은 request ID를 모듈 수준 Server Action에 명시적으로 bind한다. 액션은 현재 세션을 다시 확인하고 같은 ID로 CSRF 검사와 승인 저장을 수행한다. `npm run check`에는 실제 production 빌드된 폼의 제출과 콜백 주소 반환을 확인하는 격리 검사를 포함한다.
+
+## 대회 리플레이와의 중복 경계
+
+Windows API는 계속 내전 등록만 받습니다. 웹에서 대회 공식 경기·스크림으로 이미 등록된 파일을 보내면 `state: failed`, `errorCode: replay_context_conflict`인 terminal 상태가 되며 `gameId`·`gamePath`를 반환하지 않습니다. 기존 대회 원본을 내전으로 복사하거나 이동하지 않습니다. 고정 v1 DTO의 열린 `errorCode` 문자열을 사용하며 새 endpoint나 계약 필드는 추가하지 않습니다.
+
+기존 completed/duplicate 예약의 복구는 유지합니다. 업로드·실패 정리와 일일 cleanup은 내전과 대회 양쪽 원본을 보호합니다. [전환 절차](deployment.md#대회-리플레이-저장-전환)와 [로컬 검증 범위](validation/2026-11-01-tournaments.md)를 따릅니다.

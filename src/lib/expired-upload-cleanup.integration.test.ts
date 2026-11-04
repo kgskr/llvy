@@ -4,6 +4,7 @@ import { del, list } from "@vercel/blob";
 import { and, eq } from "drizzle-orm";
 import {
   afterAll,
+  afterEach,
   beforeAll,
   beforeEach,
   describe,
@@ -38,6 +39,9 @@ import type { Actor } from "./auth";
 const origin = "https://test.private.blob.vercel-storage.com";
 
 beforeAll(migrateTestDatabase, 30_000);
+afterEach(() => {
+  vi.useRealTimers();
+});
 beforeEach(async () => {
   vi.resetAllMocks();
   await resetTestDatabase();
@@ -75,6 +79,32 @@ async function terminalLogs(uploadId: string) {
     );
 }
 
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((complete) => {
+    resolve = complete;
+  });
+  return { promise, resolve };
+}
+
+function exactListing(binding: { pathname: string }) {
+  const url = `${origin}/${binding.pathname}`;
+  return {
+    blobs: [
+      {
+        url,
+        downloadUrl: url,
+        pathname: binding.pathname,
+        size: 5,
+        uploadedAt: new Date(),
+        etag: "etag-cleanup-deadline",
+      },
+    ],
+    cursor: undefined,
+    hasMore: false,
+  };
+}
+
 describe("expired upload reconciliation", () => {
   it("deletes an abandoned exact-path Blob and its binding", async () => {
     const binding = await agedBinding("abandoned");
@@ -101,6 +131,7 @@ describe("expired upload reconciliation", () => {
     });
     expect(del).toHaveBeenCalledExactlyOnceWith(url, {
       token: "vercel_blob_rw_test_secret",
+      abortSignal: expect.any(AbortSignal),
     });
     expect(await getPendingUpload(binding.uploadId)).toBeNull();
     expect(await terminalLogs(binding.uploadId)).toEqual([
@@ -150,6 +181,7 @@ describe("expired upload reconciliation", () => {
         after: {
           gameId: game.id,
           reason: "reconciled_commit",
+          gameDomain: "inhouse",
           channel: "browser",
           originalFilename: null,
         },
@@ -417,6 +449,7 @@ describe("expired upload reconciliation", () => {
       });
       expect(del).toHaveBeenCalledExactlyOnceWith(url, {
         token: "vercel_blob_rw_test_secret",
+        abortSignal: expect.any(AbortSignal),
       });
       expect(await getPendingUpload(binding.uploadId)).toMatchObject({
         state: "failed",
@@ -475,5 +508,175 @@ describe("expired upload reconciliation", () => {
       cleanupClaimedAt: replacementClaim,
     });
     expect(await terminalLogs(binding.uploadId)).toHaveLength(0);
+  });
+
+  it.each(["list", "delete"] as const)(
+    "times out a stalled Blob %s, ignores its late result and permits retry",
+    async (operation) => {
+      const binding = await agedBinding(`stalled-${operation}`);
+      const started = deferred<void>();
+      const lateList = deferred<Awaited<ReturnType<typeof list>>>();
+      const lateDelete = deferred<void>();
+      let signal: AbortSignal | undefined;
+      if (operation === "list") {
+        vi.mocked(list).mockImplementationOnce((options) => {
+          signal = options?.abortSignal;
+          started.resolve();
+          return lateList.promise;
+        });
+      } else {
+        vi.mocked(list).mockResolvedValueOnce(exactListing(binding));
+        vi.mocked(del).mockImplementationOnce((_url, options) => {
+          signal = options?.abortSignal;
+          started.resolve();
+          return lateDelete.promise;
+        });
+      }
+      const log = vi.spyOn(console, "error").mockImplementation(() => {});
+      vi.useFakeTimers({
+        toFake: ["setTimeout", "clearTimeout", "performance"],
+      });
+      try {
+        const cleanup = reconcileExpiredUploads();
+        await started.promise;
+        await vi.advanceTimersByTimeAsync(4_999);
+        expect(signal?.aborted).toBe(false);
+        await vi.advanceTimersByTimeAsync(1);
+        expect(await cleanup).toEqual({ examined: 1, removed: 0, failed: 1 });
+        expect(signal?.aborted).toBe(true);
+        expect(await getPendingUpload(binding.uploadId)).toMatchObject({
+          state: "failed",
+          cleanupClaimedAt: null,
+        });
+        expect(await terminalLogs(binding.uploadId)).toHaveLength(0);
+
+        // Both mocks ignore cancellation and complete only after the worker
+        // returned. No continuation may delete or finalize this binding.
+        lateList.resolve(exactListing(binding));
+        lateDelete.resolve();
+        await Promise.all([lateList.promise, lateDelete.promise]);
+        expect(del).toHaveBeenCalledTimes(operation === "delete" ? 1 : 0);
+        expect(await getPendingUpload(binding.uploadId)).toMatchObject({
+          state: "failed",
+          cleanupClaimedAt: null,
+        });
+        expect(await terminalLogs(binding.uploadId)).toHaveLength(0);
+      } finally {
+        vi.useRealTimers();
+        log.mockRestore();
+      }
+      expect(await reconcileExpiredUploads()).toEqual({
+        examined: 1,
+        removed: 1,
+        failed: 0,
+      });
+      expect(await getPendingUpload(binding.uploadId)).toBeNull();
+      expect(await terminalLogs(binding.uploadId)).toHaveLength(1);
+    },
+  );
+
+  it("does not reset a replacement claim or alter a prior terminal audit after timeout", async () => {
+    const binding = await agedBinding("replaced-timeout");
+    await recordAudit(ownerActor, {
+      action: "replay.processed",
+      targetType: "upload",
+      targetId: binding.uploadId,
+      requestId: binding.uploadId,
+      result: "duplicate",
+      after: { reason: "existing_terminal_event" },
+    });
+    const originalLogs = await terminalLogs(binding.uploadId);
+    const replacement = new Date(Date.now() + 1_000);
+    const started = deferred<void>();
+    const lateList = deferred<Awaited<ReturnType<typeof list>>>();
+    vi.mocked(list).mockImplementationOnce(() => {
+      started.resolve();
+      return lateList.promise;
+    });
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+    try {
+      const cleanup = reconcileExpiredUploads();
+      await started.promise;
+      await db
+        .update(pendingUploads)
+        .set({ cleanupClaimedAt: replacement })
+        .where(eq(pendingUploads.id, binding.uploadId));
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(await cleanup).toEqual({ examined: 1, removed: 0, failed: 1 });
+      lateList.resolve(exactListing(binding));
+      await lateList.promise;
+      expect(await getPendingUpload(binding.uploadId)).toMatchObject({
+        state: "cleaning",
+        cleanupClaimedAt: replacement,
+      });
+      expect(del).not.toHaveBeenCalled();
+      expect(await terminalLogs(binding.uploadId)).toEqual(originalLogs);
+    } finally {
+      vi.useRealTimers();
+      log.mockRestore();
+    }
+  });
+
+  it("stops admitting rows after fifty monotonic seconds while preserving partial progress and retryable claims", async () => {
+    const bindings: Awaited<ReturnType<typeof agedBinding>>[] = [];
+    for (let index = 0; index < 12; index++) {
+      const binding = await agedBinding(`batch-deadline-${index}`);
+      await db
+        .update(pendingUploads)
+        .set({
+          expiresAt: new Date(Date.now() - 2 * 86_400_000 + index * 1_000),
+        })
+        .where(eq(pendingUploads.id, binding.uploadId));
+      bindings.push(binding);
+    }
+    const starts = Array.from({ length: 10 }, () => deferred<void>());
+    let stalled = 0;
+    vi.mocked(list).mockImplementation((options) => {
+      if (options?.prefix === bindings[0].pathname)
+        return Promise.resolve(exactListing(bindings[0]));
+      starts[stalled++].resolve();
+      return new Promise(() => {});
+    });
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+    try {
+      const cleanup = reconcileExpiredUploads();
+      for (const start of starts) {
+        await start.promise;
+        await vi.advanceTimersByTimeAsync(5_000);
+      }
+      expect(await cleanup).toEqual({ examined: 12, removed: 1, failed: 10 });
+      expect(list).toHaveBeenCalledTimes(11);
+      expect(del).toHaveBeenCalledTimes(1);
+      expect(await getPendingUpload(bindings[0].uploadId)).toBeNull();
+      expect(await terminalLogs(bindings[0].uploadId)).toHaveLength(1);
+      for (const binding of bindings.slice(1, 11)) {
+        expect(await getPendingUpload(binding.uploadId)).toMatchObject({
+          state: "failed",
+          cleanupClaimedAt: null,
+        });
+        expect(await terminalLogs(binding.uploadId)).toHaveLength(0);
+      }
+      expect(await getPendingUpload(bindings[11].uploadId)).toMatchObject({
+        state: "pending",
+        cleanupClaimedAt: null,
+      });
+      expect(await terminalLogs(bindings[11].uploadId)).toHaveLength(0);
+    } finally {
+      vi.useRealTimers();
+      log.mockRestore();
+    }
+    vi.mocked(list).mockResolvedValue({
+      blobs: [],
+      cursor: undefined,
+      hasMore: false,
+    });
+    expect(await reconcileExpiredUploads()).toEqual({
+      examined: 11,
+      removed: 11,
+      failed: 0,
+    });
+    expect(await db.select().from(pendingUploads)).toHaveLength(0);
   });
 });

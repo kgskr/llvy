@@ -30,10 +30,18 @@ import {
   gameParticipants,
   pendingUploads,
   requestBudgets,
+  replayStoragePolicy,
 } from "@/db/schema";
 vi.mock("server-only", () => ({}));
 vi.mock("@/db", async () => ({ db: (await import("@/test/database")).db }));
-const mocks = vi.hoisted(() => ({ fetch: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  fetch: vi.fn(),
+  token: undefined as string | undefined,
+}));
+vi.mock("next/headers", () => ({
+  cookies: async () => ({ get: () => ({ value: mocks.token }) }),
+}));
+import { tournamentFixture, submitTournamentFixture } from "@/test/tournaments";
 import { CLIENT_ID, pkce, validateStart, validateUpload } from "./protocol";
 import {
   BudgetExceeded,
@@ -52,6 +60,7 @@ import {
 import { credentialActor } from "./authority";
 import { reserveUpload, sessionInfo, uploadStatus } from "./upload-store";
 import { processUpload, ingestionFinalizer } from "./process";
+import { isReplaySubmissionUnavailable } from "@/lib/replay-policy";
 import {
   cleanupDesktopAuthentication,
   revokeAllDesktopConnections,
@@ -123,6 +132,7 @@ beforeEach(async () => {
   vi.stubGlobal("fetch", mocks.fetch);
 });
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
 });
@@ -524,6 +534,272 @@ describe("reservations, finalizers and uncertain responses", () => {
     });
     expect(await db.select().from(games)).toHaveLength(1);
   });
+  it("returns a terminal failed result without a game link when the replay belongs to a tournament", async () => {
+    const owner = await createTestSession("owner");
+    mocks.token = owner.token;
+    const fixture = await tournamentFixture();
+    await submitTournamentFixture(owner, fixture.context, bytes);
+    const { actor } = await setup();
+    mocks.fetch.mockImplementation(
+      (_url: unknown, options: { method: string }) =>
+        Promise.resolve(
+          new Response(options.method === "GET" ? bytes.slice() : null),
+        ),
+    );
+    const binding = await reserveUpload(
+      actor,
+      metadata,
+      "tournament-conflict-key",
+    );
+    const result = await processUpload(actor, binding.uploadId, binding.nonce);
+    expect(result).toMatchObject({
+      state: "failed",
+      errorCode: "replay_context_conflict",
+    });
+    expect(result).not.toHaveProperty("gameId");
+    expect(result).not.toHaveProperty("gamePath");
+    mocks.fetch.mockClear();
+    expect(await uploadStatus(actor, binding.uploadId)).toEqual(result);
+    expect(mocks.fetch).not.toHaveBeenCalled();
+    expect(await db.select().from(games)).toHaveLength(0);
+  });
+  it("returns the policy retry delay without accepting a desktop reservation or debiting its budget", async () => {
+    const { actor } = await setup();
+    const budgetBefore = await db
+      .select()
+      .from(requestBudgets)
+      .orderBy(requestBudgets.key);
+    await db.update(replayStoragePolicy).set({ paused: true });
+    try {
+      const response = await endpoint(() =>
+        reserveUpload(actor, metadata, "policy-reserve-fixture"),
+      );
+      expect(response.status).toBe(503);
+      expect(response.headers.get("retry-after")).toBe("30");
+      expect(await response.json()).toMatchObject({
+        error: { code: "temporarily_unavailable", retryable: true },
+      });
+      expect(await db.select().from(pendingUploads)).toHaveLength(0);
+      expect(await db.select().from(desktopUploadJobs)).toHaveLength(0);
+      expect(
+        await db.select().from(requestBudgets).orderBy(requestBudgets.key),
+      ).toEqual(budgetBefore);
+      expect(
+        await db
+          .select()
+          .from(auditLogs)
+          .where(eq(auditLogs.action, "replay.reserved")),
+      ).toHaveLength(0);
+    } finally {
+      await db.update(replayStoragePolicy).set({ paused: false });
+    }
+  });
+  it.each(["before-claim", "after-download"])(
+    "resumes the same desktop binding after policy pause %s without another budget debit",
+    async (stage) => {
+      const { actor } = await setup();
+      const b = await reserveUpload(actor, metadata, "policy-resume-fixture");
+      const budgetBefore = await db
+        .select()
+        .from(requestBudgets)
+        .orderBy(requestBudgets.key);
+      if (stage === "before-claim")
+        await db.update(replayStoragePolicy).set({ paused: true });
+      mocks.fetch.mockImplementation(
+        async (_url: unknown, options: { method: string }) => {
+          if (options.method === "GET")
+            await db.update(replayStoragePolicy).set({ paused: true });
+          return new Response(options.method === "GET" ? bytes.slice() : null);
+        },
+      );
+      try {
+        const response = await endpoint(() =>
+          processUpload(actor, b.uploadId, b.nonce),
+        );
+        expect(response.status).toBe(503);
+        expect(await response.json()).toMatchObject({
+          error: { code: "temporarily_unavailable", retryable: true },
+        });
+        expect(response.headers.get("retry-after")).toBe("30");
+        expect(await db.select().from(games)).toHaveLength(0);
+        expect(await uploadStatus(actor, b.uploadId)).toMatchObject({
+          state: "pending",
+        });
+        expect((await db.select().from(pendingUploads))[0]).toMatchObject({
+          state: "pending",
+          blobUrl: null,
+        });
+        expect((await db.select().from(desktopUploadJobs))[0]).toMatchObject({
+          claimId: null,
+          claimExpiresAt: null,
+        });
+        expect(
+          await db
+            .select()
+            .from(auditLogs)
+            .where(eq(auditLogs.action, "replay.processed")),
+        ).toHaveLength(0);
+      } finally {
+        await db.update(replayStoragePolicy).set({ paused: false });
+      }
+      mocks.fetch.mockImplementation(
+        async (_url: unknown, options: { method: string }) =>
+          new Response(options.method === "GET" ? bytes.slice() : null),
+      );
+      expect(await processUpload(actor, b.uploadId, b.nonce)).toMatchObject({
+        state: "completed",
+      });
+      expect(
+        await db.select().from(requestBudgets).orderBy(requestBudgets.key),
+      ).toEqual(budgetBefore);
+      expect(await db.select().from(pendingUploads)).toHaveLength(1);
+      expect(
+        mocks.fetch.mock.calls.every(([, options]) =>
+          ["HEAD", "GET"].includes(options.method),
+        ),
+      ).toBe(true);
+      expect(
+        await db
+          .select()
+          .from(auditLogs)
+          .where(eq(auditLogs.action, "replay.processed")),
+      ).toHaveLength(1);
+    },
+  );
+
+  it.each([
+    "changed-claim",
+    "cleaning",
+    "expired",
+    "expired-claim",
+    "missing-claim-expiry",
+    "release-failure",
+  ])(
+    "preserves a policy-rejected desktop claim when recovery encounters %s",
+    async (boundary) => {
+      const { actor } = await setup();
+      const b = await reserveUpload(actor, metadata, "policy-refusal-fixture");
+      mocks.fetch.mockImplementation(
+        async (_url: unknown, options: { method: string }) => {
+          if (options.method === "GET")
+            await db.update(replayStoragePolicy).set({ paused: true });
+          return new Response(options.method === "GET" ? bytes.slice() : null);
+        },
+      );
+      const transaction = db.transaction.bind(db);
+      let sawPolicy = false;
+      vi.spyOn(db, "transaction").mockImplementation(async (...args) => {
+        if (sawPolicy && boundary === "release-failure")
+          throw new Error("release unavailable");
+        try {
+          return await transaction(...args);
+        } catch (error) {
+          if (!sawPolicy && isReplaySubmissionUnavailable(error)) {
+            sawPolicy = true;
+            await db.update(replayStoragePolicy).set({ paused: false });
+            if (boundary === "changed-claim")
+              await db
+                .update(desktopUploadJobs)
+                .set({ claimId: crypto.randomUUID() })
+                .where(eq(desktopUploadJobs.id, b.uploadId));
+            if (boundary === "cleaning")
+              await db
+                .update(pendingUploads)
+                .set({ state: "cleaning" })
+                .where(eq(pendingUploads.id, b.uploadId));
+            if (boundary === "expired")
+              await db
+                .update(desktopUploadJobs)
+                .set({ reservationExpiresAt: new Date(0) })
+                .where(eq(desktopUploadJobs.id, b.uploadId));
+            if (
+              boundary === "expired-claim" ||
+              boundary === "missing-claim-expiry"
+            ) {
+              await db
+                .update(desktopUploadJobs)
+                .set({
+                  claimExpiresAt:
+                    boundary === "expired-claim" ? new Date() : null,
+                })
+                .where(eq(desktopUploadJobs.id, b.uploadId));
+              expect(await uploadStatus(actor, b.uploadId)).toMatchObject({
+                state: "outcome_unknown",
+              });
+            }
+          }
+          throw error;
+        }
+      });
+      try {
+        await expect(processUpload(actor, b.uploadId, b.nonce)).rejects.toThrow(
+          "outcome_unknown",
+        );
+        expect(sawPolicy).toBe(true);
+        expect((await db.select().from(desktopUploadJobs))[0].state).toBe(
+          "processing",
+        );
+        expect((await db.select().from(pendingUploads))[0].state).toBe(
+          boundary === "cleaning" ? "cleaning" : "processing",
+        );
+        expect(await db.select().from(games)).toHaveLength(0);
+        if (
+          boundary === "expired-claim" ||
+          boundary === "missing-claim-expiry"
+        ) {
+          expect(await uploadStatus(actor, b.uploadId)).toMatchObject({
+            state: "outcome_unknown",
+          });
+          const [job] = await db.select().from(desktopUploadJobs);
+          expect(job.claimId).not.toBeNull();
+          expect(job.reservationExpiresAt.getTime()).toBeGreaterThan(
+            Date.now(),
+          );
+          expect((await db.select().from(pendingUploads))[0].blobUrl).toBe(
+            `${job.storeOrigin}/${job.pathname}`,
+          );
+        }
+      } finally {
+        await db.update(replayStoragePolicy).set({ paused: false });
+      }
+    },
+  );
+
+  it("does not release a successful desktop COMMIT hidden by an outer transport error with a nested policy error", async () => {
+    const { actor } = await setup();
+    const b = await reserveUpload(actor, metadata, "unknown-policy-fixture");
+    mocks.fetch.mockImplementation(
+      async (_url: unknown, options: { method: string }) =>
+        new Response(options.method === "GET" ? bytes.slice() : null),
+    );
+    const transaction = db.transaction.bind(db);
+    let lostReply = false;
+    vi.spyOn(db, "transaction").mockImplementation(async (...args) => {
+      const result = await transaction(...args);
+      if (
+        !lostReply &&
+        result &&
+        typeof result === "object" &&
+        "gameId" in result
+      ) {
+        lostReply = true;
+        throw Object.assign(new Error("lost COMMIT response"), {
+          code: "ECONNRESET",
+          cause: { code: "55000" },
+        });
+      }
+      return result;
+    });
+    await expect(processUpload(actor, b.uploadId, b.nonce)).rejects.toThrow(
+      "outcome_unknown",
+    );
+    expect(await uploadStatus(actor, b.uploadId)).toMatchObject({
+      state: "completed",
+    });
+    expect((await db.select().from(pendingUploads))[0].state).toBe("processed");
+    expect(await db.select().from(games)).toHaveLength(1);
+  });
+
   it("finalizer failure rolls back new game and reports unknown, then status retains claim", async () => {
     const { actor } = await setup();
     const b = await reserveUpload(actor, metadata, "idempotency-key-1");

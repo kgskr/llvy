@@ -7,12 +7,17 @@ import { recordUploadFailure } from "@/lib/upload-failure";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
+vi.mock("@/lib/replay-ownership", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/replay-ownership")>()),
+  replayOwnerByBlob: vi.fn(async () => null),
+}));
 vi.mock("@vercel/blob", () => ({ del: vi.fn() }));
 vi.mock("@/lib/ingest", () => ({ ingestReplay: vi.fn() }));
 vi.mock("@/lib/pending-upload-store", () => ({
   claimPendingUpload: vi.fn(),
   finishPendingUpload: vi.fn(),
   getPendingUpload: vi.fn(),
+  releasePausedUpload: vi.fn(),
 }));
 vi.mock("@/lib/session", () => ({ getSession: vi.fn() }));
 
@@ -25,6 +30,7 @@ import {
   claimPendingUpload,
   finishPendingUpload,
   getPendingUpload,
+  releasePausedUpload,
 } from "@/lib/pending-upload-store";
 import { parseRofl, RoflParseError } from "@/lib/rofl/parser";
 import { getSession } from "@/lib/session";
@@ -290,25 +296,54 @@ describe("POST /api/process", () => {
     expect(finishPendingUpload).not.toHaveBeenCalled();
   });
 
-  it("preserves the bound blob when a database error leaves the commit outcome unknown", async () => {
-    const error = new Error("Connection lost while awaiting COMMIT");
-    vi.mocked(ingestReplay).mockRejectedValue(error);
+  it.each([false, true])(
+    "preserves the claim and blob on unknown COMMIT (nested policy error=%s)",
+    async (nestedPolicyError) => {
+      const error = new Error("Connection lost while awaiting COMMIT");
+      if (nestedPolicyError)
+        Object.assign(error, { code: "ECONNRESET", cause: { code: "55000" } });
+      vi.mocked(ingestReplay).mockRejectedValue(error);
 
-    const response = await POST(request());
+      const response = await POST(request());
 
-    expect(response.status).toBe(500);
-    expect(await response.json()).toEqual({
-      error: "Failed to process the replay.",
-    });
-    expect(del).not.toHaveBeenCalled();
-    expect(finishPendingUpload).not.toHaveBeenCalled();
-    expect(recordUploadFailure).not.toHaveBeenCalled();
-    expect(console.error).toHaveBeenCalledWith(
-      "Replay ingestion failed; preserving blob because commit outcome may be unknown:",
-      { uploadId, blobUrl },
-      error,
-    );
-  });
+      expect(response.status).toBe(500);
+      expect(await response.json()).toEqual({
+        error: "Failed to process the replay.",
+      });
+      expect(del).not.toHaveBeenCalled();
+      expect(finishPendingUpload).not.toHaveBeenCalled();
+      expect(releasePausedUpload).not.toHaveBeenCalled();
+      expect(recordUploadFailure).not.toHaveBeenCalled();
+      expect(console.error).toHaveBeenCalledWith(
+        "Replay ingestion failed; preserving blob because commit outcome may be unknown:",
+        { uploadId, blobUrl },
+        error,
+      );
+    },
+  );
+
+  it.each([false, "connection-lost"] as const)(
+    "preserves the blob when a rolled-back policy claim cannot be released (%s)",
+    async (release) => {
+      vi.mocked(ingestReplay).mockRejectedValue(
+        Object.assign(new Error("paused"), { code: "55000" }),
+      );
+      if (release === false)
+        vi.mocked(releasePausedUpload).mockResolvedValue(false);
+      else vi.mocked(releasePausedUpload).mockRejectedValue(new Error(release));
+      const response = await POST(request());
+      expect(response.status).toBe(500);
+      expect(releasePausedUpload).toHaveBeenCalledExactlyOnceWith(
+        uploadId,
+        nonce,
+        blobUrl,
+        ownerSession,
+      );
+      expect(del).not.toHaveBeenCalled();
+      expect(finishPendingUpload).not.toHaveBeenCalled();
+      expect(recordUploadFailure).not.toHaveBeenCalled();
+    },
+  );
 
   it("returns a download failure and consumes the binding", async () => {
     vi.mocked(fetch).mockRejectedValue(new Error("Network unavailable"));

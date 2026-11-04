@@ -7,7 +7,10 @@ import { desktopUploadJobs, pendingUploads } from "@/db/schema";
 import { appendAudit, type DbTransaction } from "@/lib/audit";
 import { ingestReplay, type IngestResult } from "@/lib/ingest";
 import { recordUploadFailure } from "@/lib/upload-failure";
+import { isReplaySubmissionUnavailable } from "@/lib/replay-policy";
+import { hashNonce } from "@/lib/pending-upload";
 import { RoflParseError } from "@/lib/rofl/parser";
+import { ReplayContextConflict } from "@/lib/replay-ownership";
 import { lockDevice, type DeviceActor } from "./authority";
 import { limitedBytes, readBoundObject, transferDescriptor } from "./blob";
 import { DesktopError } from "./protocol";
@@ -132,6 +135,62 @@ async function failClaim(
     },
   });
 }
+
+/** Only used after a policy error that proves the writer rolled back. */
+async function releasePolicyClaim(
+  actor: DeviceActor,
+  claimed: Job,
+  nonce: string,
+) {
+  return db.transaction(async (tx) => {
+    await lockDevice(tx, actor, "replay:upload");
+    const job = await lockJob(tx, actor, claimed.id, nonce);
+    if (
+      job.state !== "processing" ||
+      !claimed.claimId ||
+      job.claimId !== claimed.claimId ||
+      !job.claimExpiresAt ||
+      job.claimExpiresAt.getTime() <= Date.now() ||
+      job.accountId !== actor.accountId ||
+      job.result ||
+      job.reservationExpiresAt.getTime() <= Date.now()
+    )
+      return false;
+    const [pending] = await tx
+      .select()
+      .from(pendingUploads)
+      .where(eq(pendingUploads.id, job.id));
+    if (
+      !pending ||
+      pending.state !== "processing" ||
+      pending.channel !== "desktop" ||
+      pending.deviceSessionId !== actor.deviceSessionId ||
+      pending.nonceHash !== hashNonce(nonce) ||
+      pending.actorAccountId !== actor.accountId ||
+      pending.actorRole !== actor.role ||
+      pending.actorDiscordUserId !== actor.discordUserId ||
+      pending.actorAdminGrantId !== actor.adminGrantId ||
+      pending.actorUploaderGrantId !== (actor.uploaderGrantId ?? null) ||
+      pending.tournamentResult ||
+      pending.blobUrl !== `${claimed.storeOrigin}/${claimed.pathname}` ||
+      pending.expiresAt.getTime() <= Date.now()
+    )
+      return false;
+    await tx
+      .update(pendingUploads)
+      .set({ state: "pending", blobUrl: null })
+      .where(eq(pendingUploads.id, job.id));
+    await tx
+      .update(desktopUploadJobs)
+      .set({
+        state: "pending",
+        claimId: null,
+        claimExpiresAt: null,
+      })
+      .where(eq(desktopUploadJobs.id, job.id));
+    return true;
+  });
+}
 export async function processUpload(
   actor: DeviceActor,
   id: string,
@@ -220,6 +279,29 @@ export async function processUpload(
       desktop: ingestionFinalizer(actor, id, nonce, claimed.claimId!),
     });
   } catch (error) {
+    if (isReplaySubmissionUnavailable(error)) {
+      let released = false;
+      try {
+        released = await releasePolicyClaim(actor, claimed, nonce);
+      } catch {
+        /* Preserve the object and claim if release cannot be confirmed. */
+      }
+      throw new DesktopError(
+        released ? "temporarily_unavailable" : "outcome_unknown",
+        503,
+        released ? 30 : undefined,
+      );
+    }
+    if (error instanceof ReplayContextConflict) {
+      await failClaim(
+        actor,
+        claimed,
+        nonce,
+        "replay_context_conflict",
+        serverSha256,
+      );
+      return uploadStatus(actor, id);
+    }
     if (error instanceof RoflParseError) {
       await failClaim(actor, claimed, nonce, "invalid_replay", serverSha256);
       throw new DesktopError("invalid_replay", 422);

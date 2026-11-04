@@ -4,7 +4,7 @@ import { and, eq, desc, inArray } from "drizzle-orm";
 import { isUuid } from "@/lib/validation";
 
 import { db } from "@/db";
-import { auditLogs, games, pendingUploads } from "@/db/schema";
+import { auditLogs, games, pendingUploads, tournamentGames } from "@/db/schema";
 import type { Actor, AuditActorSnapshot } from "@/lib/auth";
 import { lockActorAuthority, lockUploadAuthority } from "@/lib/authority";
 import { bumpCacheRevisions, type CacheScope } from "@/lib/cache-revisions";
@@ -31,6 +31,24 @@ export type AuditChanges = {
   channel?: "browser" | "desktop";
   mode?: "transient" | "persistent";
   replacedSessionId?: string;
+  gameDomain?: "inhouse" | "tournament";
+  tournamentId?: string;
+  teamId?: string;
+  rosterId?: string;
+  captainPosition?: string;
+  startsOn?: string;
+  endsOn?: string | null;
+  status?: string;
+  archivedAt?: string | null;
+  reviewState?: string;
+  revision?: number;
+  kind?: string;
+  blueKind?: string;
+  blueTeamId?: string | null;
+  blueRosterId?: string | null;
+  redKind?: string;
+  redTeamId?: string | null;
+  redRosterId?: string | null;
 };
 export type AuditEvent = {
   action: string;
@@ -58,6 +76,24 @@ function safeChanges(changes: AuditChanges | undefined) {
     "administrator",
     "uploader",
     "comment",
+    "gameDomain",
+    "tournamentId",
+    "teamId",
+    "rosterId",
+    "captainPosition",
+    "startsOn",
+    "endsOn",
+    "status",
+    "archivedAt",
+    "reviewState",
+    "revision",
+    "kind",
+    "blueKind",
+    "blueTeamId",
+    "blueRosterId",
+    "redKind",
+    "redTeamId",
+    "redRosterId",
   ] as const) {
     const value = changes[key];
     if (
@@ -172,23 +208,49 @@ export async function listAuditLogs(limit = 50, offset = 0) {
     .orderBy(desc(auditLogs.occurredAt), desc(auditLogs.id))
     .limit(Number.isSafeInteger(limit) ? Math.min(100, Math.max(1, limit)) : 50)
     .offset(Number.isSafeInteger(offset) ? Math.max(0, offset) : 0);
-  const ids = rows.flatMap((row) => {
-    const id = (row.after as AuditChanges | null)?.gameId;
-    return isUuid(id) ? [id] : [];
-  });
-  const existing = ids.length
-    ? await db
-        .select({ id: games.id })
-        .from(games)
-        .where(inArray(games.id, ids))
-    : [];
-  const existingIds = new Set(existing.map((row) => row.id));
-  return rows.map((row) => ({
-    ...row,
-    gameExists: existingIds.has(
-      (row.after as AuditChanges | null)?.gameId ?? "",
+  const idsFor = (domain: "inhouse" | "tournament") =>
+    rows.flatMap((row) => {
+      const value = row.after as AuditChanges | null;
+      return (value?.gameDomain ?? "inhouse") === domain &&
+        isUuid(value?.gameId)
+        ? [value!.gameId!]
+        : [];
+    });
+  const inhouseIds = idsFor("inhouse"),
+    tournamentIds = idsFor("tournament");
+  const [inhouse, tournament] = await Promise.all([
+    inhouseIds.length
+      ? db
+          .select({ id: games.id })
+          .from(games)
+          .where(inArray(games.id, inhouseIds))
+      : [],
+    tournamentIds.length
+      ? db
+          .select({
+            id: tournamentGames.id,
+            tournamentId: tournamentGames.tournamentId,
+          })
+          .from(tournamentGames)
+          .where(inArray(tournamentGames.id, tournamentIds))
+      : [],
+  ]);
+  const paths = new Map([
+    ...inhouse.map((g) => [`inhouse:${g.id}`, `/games/${g.id}`] as const),
+    ...tournament.map(
+      (g) =>
+        [
+          `tournament:${g.id}`,
+          `/tournaments/${g.tournamentId}/games/${g.id}`,
+        ] as const,
     ),
-  }));
+  ]);
+  return rows.map((row) => {
+    const value = row.after as AuditChanges | null;
+    const gamePath =
+      paths.get(`${value?.gameDomain ?? "inhouse"}:${value?.gameId}`) ?? null;
+    return { ...row, gameExists: gamePath !== null, gamePath };
+  });
 }
 
 /** File identity without retaining caller-local paths or control characters. */

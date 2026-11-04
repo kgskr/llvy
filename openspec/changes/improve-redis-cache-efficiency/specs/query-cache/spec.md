@@ -105,3 +105,19 @@ The system SHALL canonicalize cache arguments to the same interpretation used by
 
 - **WHEN** a projected query result exceeds 256KiB
 - **THEN** the result SHALL still be returned but SHALL not be stored, and telemetry SHALL distinguish the size bypass from an ordinary miss
+
+#### Scenario: Redis enumerates unchanged admission keys in a different order
+
+- **WHEN** a deep history page bypasses admission or equivalent requested game pages share a canonical page key, and Redis enumerates existing keys in a different order
+- **THEN** validation SHALL compare exact key membership independently of enumeration order while still detecting added or removed keys
+
+## ADDED Requirements
+
+### Requirement: Bound page asset fallback latency
+
+Member history asset resolution SHALL use a shared two-second page deadline even when the page contains more than eight recorded patches. It SHALL preserve completed assets and return fallback values for unfinished groups without later mutating the returned result. Catalog loading SHALL retain the eight-entry concurrency bound and successful 24-hour retention; unsuccessful catalog loads SHALL use a bounded five-second cooldown before retrying.
+
+#### Scenario: Many patches during an external catalog outage
+
+- **WHEN** a history page contains 25 distinct patches and catalog requests do not finish
+- **THEN** the page returns fallback within its shared deadline without starting later batches after expiry, and immediate repeated failed lookups honor the cooldown

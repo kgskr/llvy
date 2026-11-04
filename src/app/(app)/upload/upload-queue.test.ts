@@ -205,6 +205,48 @@ describe("sequential independent uploads", () => {
 });
 
 describe("queue interruption", () => {
+  it.each(["reservation", "processing"])(
+    "stops at a known policy pause during %s and retries with a fresh reservation",
+    async (stage) => {
+      let blocked = true;
+      let reservations = 0;
+      const fetcher = vi.fn<typeof fetch>(async (url) => {
+        if (
+          blocked &&
+          (stage === "reservation"
+            ? url === "/api/uploads"
+            : url === "/api/process")
+        )
+          return Response.json(
+            { code: "replay_submission_unavailable" },
+            { status: 503 },
+          );
+        return url === "/api/uploads"
+          ? Response.json(binding(++reservations))
+          : ok();
+      });
+      const uploader = vi.fn<UploadDependencies["upload"]>(async () => blob);
+      const queue = new UploadQueue({ fetch: fetcher, upload: uploader });
+      queue.select([file("paused.rofl"), file("later.rofl")]);
+      await queue.start();
+      expect(kinds(queue)).toEqual(["failed", "not_started"]);
+      expect(queue.getSnapshot().items[0].state).toMatchObject({
+        retryable: true,
+        message: expect.stringContaining("일시 중지"),
+      });
+      const previousReservations = reservations;
+      blocked = false;
+      await queue.start("retry");
+      expect(kinds(queue)).toEqual(["succeeded", "not_started"]);
+      expect(reservations).toBe(previousReservations + 1);
+      expect(
+        JSON.parse(String(fetcher.mock.lastCall?.[1]?.body)).uploadId,
+      ).toBe(`upload-${reservations}`);
+      await queue.start("continue");
+      expect(kinds(queue)).toEqual(["succeeded", "succeeded"]);
+    },
+  );
+
   it.each([
     401,
     403,
@@ -517,5 +559,123 @@ describe("deadlines and page lifetime", () => {
     await running;
     expect(kinds(queue)).toEqual(["unknown"]);
     expect(queue.getSnapshot().busy).toBe(false);
+  });
+});
+
+describe("tournament upload destinations", () => {
+  it.each(["reservation", "processing"])(
+    "preserves results and blocks all reuse of a rejected context at %s",
+    async (stage) => {
+      const context = {
+        tournamentId: "11111111-1111-4111-8111-111111111111",
+        kind: "official" as const,
+        playedAt: "2026-10-15",
+        blue: { kind: "registered" as const, teamId: "blue", rosterId: "b" },
+        red: { kind: "registered" as const, teamId: "red", rosterId: "r" },
+      };
+      let reservations = 0;
+      const error = "공식 경기 날짜가 대회 기간 밖입니다.";
+      const fetcher = vi.fn<typeof fetch>(async (url) => {
+        if (String(url).endsWith("/uploads")) {
+          reservations++;
+          if (reservations === 2 && stage === "reservation")
+            return Response.json({ error }, { status: 400 });
+          return Response.json(binding(reservations));
+        }
+        return reservations === 2
+          ? Response.json(
+              { code: "tournament_context_invalid", error },
+              { status: 409 },
+            )
+          : ok();
+      });
+      const uploader = vi.fn<UploadDependencies["upload"]>(async () => blob);
+      const queue = new UploadQueue(
+        { fetch: fetcher, upload: uploader },
+        { context },
+      );
+      queue.select([
+        file("saved.rofl"),
+        file("invalid.rofl"),
+        file("waiting.rofl"),
+      ]);
+      await queue.start();
+      expect(kinds(queue)).toEqual(["succeeded", "failed", "not_started"]);
+      expect(queue.getSnapshot().contextError).toBe(error);
+      expect(queue.getSnapshot().items[1].state).toMatchObject({
+        message: error,
+        retryable: false,
+        contextInvalid: true,
+      });
+      expect(reservations).toBe(2);
+      expect(uploader).toHaveBeenCalledTimes(stage === "reservation" ? 1 : 2);
+      const requests = fetcher.mock.calls.length;
+      const items = queue.getSnapshot().items;
+      for (const mode of ["selected", "retry", "continue"] as const)
+        await queue.start(mode);
+      queue.select([file("replacement.rofl")]);
+      expect(queue.getSnapshot().items).toBe(items);
+      queue.clear();
+      queue.select([file()]);
+      await queue.start();
+      expect(queue.getSnapshot().contextError).toBe(error);
+      expect(fetcher).toHaveBeenCalledTimes(requests);
+    },
+  );
+  it("binds every reservation to its context and distinguishes private duplicates and classification conflicts", async () => {
+    const context = {
+      tournamentId: "11111111-1111-4111-8111-111111111111",
+      kind: "scrim" as const,
+      playedAt: "2026-10-15",
+      blue: {
+        kind: "registered" as const,
+        teamId: "22222222-2222-4222-8222-222222222222",
+        rosterId: "33333333-3333-4333-8333-333333333333",
+      },
+      red: { kind: "scrim_opponent" as const, teamId: null, rosterId: null },
+    };
+    const outcomes = [
+      Response.json({
+        uploadId: "one",
+        gameId: "tournament-game",
+        duplicate: false,
+        reviewState: "pending_review",
+      }),
+      Response.json({ uploadId: "two", duplicate: true }),
+      Response.json(
+        {
+          code: "replay_context_conflict",
+          error: "다른 분류의 원본이 있습니다.",
+        },
+        { status: 409 },
+      ),
+    ];
+    const fetcher = vi.fn<typeof fetch>(async (url) =>
+      String(url).endsWith("/uploads")
+        ? Response.json(binding(1))
+        : outcomes.shift()!,
+    );
+    const queue = new UploadQueue(
+      { fetch: fetcher, upload: async () => blob },
+      { context },
+    );
+    queue.select([file("one.rofl"), file("two.rofl"), file("three.rofl")]);
+    await queue.start();
+    expect(kinds(queue)).toEqual(["succeeded", "duplicate", "failed"]);
+    expect(queue.getSnapshot().items[0].state).toMatchObject({
+      gamePath: `/tournaments/${context.tournamentId}/games/tournament-game`,
+      reviewState: "pending_review",
+    });
+    expect(queue.getSnapshot().items[1].state).not.toHaveProperty("gameId");
+    expect(queue.getSnapshot().items[2].state).toMatchObject({
+      retryable: false,
+    });
+    for (const [url, options] of fetcher.mock.calls) {
+      expect(String(url)).toContain(
+        `/api/tournaments/${context.tournamentId}/`,
+      );
+      if (String(url).endsWith("/uploads"))
+        expect(JSON.parse(String(options?.body)).context).toEqual(context);
+    }
   });
 });

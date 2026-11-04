@@ -4,6 +4,7 @@ import {
   uploadFile,
   type UploadDependencies,
   type UploadState,
+  type UploadTarget,
 } from "./upload-file";
 
 export const MAX_UPLOAD_FILES = 10;
@@ -12,6 +13,7 @@ export type QueueSnapshot = {
   items: UploadItem[];
   busy: boolean;
   notice: string;
+  contextError?: string;
 };
 export type RunMode = "selected" | "retry" | "continue";
 
@@ -48,7 +50,10 @@ export class UploadQueue {
   private run: AbortController | null = null;
   private nextId = 0;
 
-  constructor(private dependencies?: UploadDependencies) {}
+  constructor(
+    private dependencies?: UploadDependencies,
+    private target?: UploadTarget,
+  ) {}
 
   getSnapshot = () => this.snapshot;
   subscribe = (listener: () => void) => {
@@ -62,7 +67,8 @@ export class UploadQueue {
     for (const listener of this.listeners) listener();
   }
   select(files: File[]) {
-    if (this.snapshot.busy || files.length === 0) return;
+    if (this.snapshot.busy || this.snapshot.contextError || files.length === 0)
+      return;
     if (files.length > MAX_UPLOAD_FILES) {
       this.publish({
         notice:
@@ -103,7 +109,7 @@ export class UploadQueue {
   }
   async start(mode: RunMode = "selected"): Promise<void> {
     // This lock is synchronous, before React can render a disabled button.
-    if (this.run) return;
+    if (this.run || this.snapshot.contextError) return;
     const ids = this.snapshot.items
       .filter((item) => eligible(item.state, mode))
       .map((item) => item.id);
@@ -130,10 +136,13 @@ export class UploadQueue {
           run.signal,
           (state) => update(item.id, state),
           this.dependencies,
+          this.target,
         );
         if (!active()) return;
         update(item.id, outcome.state);
         if (outcome.stop) {
+          if (outcome.state.kind === "failed" && outcome.state.contextInvalid)
+            this.publish({ contextError: outcome.state.message });
           for (const id of ids.slice(index + 1)) {
             const waiting = this.snapshot.items.find((row) => row.id === id);
             // A retry/continuation must not erase results from earlier runs.

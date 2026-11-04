@@ -8,6 +8,7 @@ Codex Security scan `ed4196b0-0a96-410c-a233-aa894da68f5f` reported three issues
 - Bind Blob token issuance and `/api/process` fetch/cleanup to Postgres upload reservations with an unguessable id and nonce.
 - Apply the shared reservation policy consolidated in `blob-processing-ownership`. The account-limit increase from the current ten to thirty is owned by `add-web-multi-replay-upload`; this change does not independently set a conflicting ceiling.
 - Reconcile expired uploads through a daily authenticated maintenance route, preserving every Blob referenced by a stored game.
+- Bound each maintenance Blob list/delete wait to five seconds and stop admitting further cleanup rows after a fifty-second monotonic batch budget, retaining partial progress and retryable claims without promising a database execution deadline.
 - Bound participant count, input JSON size/depth, retained diagnostic fields, and ingestion work before transactions.
 - Reject replay PUUID, Riot game name and tag line exceeding 512 UTF-8 bytes each before database writes, preserving the existing web/desktop invalid-replay failure and audit paths.
 - Bound normalized game version and champion text to 256 UTF-8 bytes and original filenames to 1,024 UTF-8 bytes before storage, independently of diagnostic JSON limits.

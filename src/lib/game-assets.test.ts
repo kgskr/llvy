@@ -150,6 +150,8 @@ describe("game detail assets", () => {
       await vi.advanceTimersByTimeAsync(2_000);
       expect((await pending).items.size).toBe(0);
       successfulFetch();
+      expect((await resolveGameAssets(null, [], [3158])).items.size).toBe(0);
+      await vi.advanceTimersByTimeAsync(5_000);
       const retry = resolveGameAssets(null, ["Fiddlesticks"], [3158]);
       release(Response.json(["16.19.1"]));
       const result = await retry;
@@ -162,8 +164,9 @@ describe("game detail assets", () => {
   );
 
   it.each(["http", "invalid", "empty"])(
-    "retries after a failed %s response",
+    "retries after the cooldown for a failed %s response",
     async (kind) => {
+      vi.useFakeTimers();
       vi.mocked(fetch).mockResolvedValue(
         kind === "http"
           ? new Response(null, { status: 503 })
@@ -172,7 +175,28 @@ describe("game detail assets", () => {
       const { resolveGameAssets } = await import("./game-assets");
       expect((await resolveGameAssets(null, [], [3158])).items.size).toBe(0);
       successfulFetch();
+      await vi.advanceTimersByTimeAsync(4_999);
+      expect((await resolveGameAssets(null, [], [3158])).items.size).toBe(0);
+      expect(fetch).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(1);
       expect((await resolveGameAssets(null, [], [3158])).items.size).toBe(1);
+      expect(fetch).toHaveBeenCalledTimes(4);
     },
   );
+
+  it("bounds failed catalogs without evicting their cooldown to immediately retry", async () => {
+    vi.useFakeTimers();
+    vi.mocked(fetch).mockResolvedValue(new Response(null, { status: 503 }));
+    const { resolveGameAssets } = await import("./game-assets");
+    for (let i = 1; i <= 9; i++)
+      expect((await resolveGameAssets(`16.${i}.1`, [], [])).items.size).toBe(0);
+    expect(fetch).toHaveBeenCalledTimes(8);
+    await vi.advanceTimersByTimeAsync(4_999);
+    await resolveGameAssets("16.1.1", [], []);
+    await resolveGameAssets("16.9.1", [], []);
+    expect(fetch).toHaveBeenCalledTimes(8);
+    await vi.advanceTimersByTimeAsync(1);
+    await resolveGameAssets("16.9.1", [], []);
+    expect(fetch).toHaveBeenCalledTimes(9);
+  });
 });

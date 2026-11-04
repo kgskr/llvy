@@ -1,3 +1,5 @@
+import { isReplaySubmissionUnavailable } from "@/lib/replay-policy";
+import { replayUnavailableResponse } from "@/lib/replay-unavailable-response";
 import { canUpload } from "@/lib/capabilities";
 import { NextResponse } from "next/server";
 
@@ -73,6 +75,8 @@ export async function POST(request: Request): Promise<NextResponse> {
   try {
     created = await createPendingUpload(session.token, session, filename);
   } catch (error) {
+    if (isReplaySubmissionUnavailable(error))
+      return replayUnavailableResponse();
     if (error instanceof UploadBudgetExceeded) {
       return NextResponse.json(
         { error: "Upload limit reached. Try again later." },

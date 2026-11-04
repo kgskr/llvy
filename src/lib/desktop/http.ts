@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { UnauthorizedError, ForbiddenError } from "@/lib/auth-errors";
 import { BudgetExceeded } from "@/lib/request-budget";
 import { trustedClientIp } from "@/lib/trusted-client-ip";
+import { isReplaySubmissionUnavailable } from "@/lib/replay-policy";
 import { credentialActor } from "./authority";
 import { DesktopError, exactKeys, object, requireDesktop } from "./protocol";
 
@@ -40,7 +41,11 @@ export async function endpoint(run: () => Promise<unknown>, status = 200) {
                       )
                     : undefined,
                 )
-              : new DesktopError("temporarily_unavailable", 503);
+              : new DesktopError(
+                  "temporarily_unavailable",
+                  503,
+                  isReplaySubmissionUnavailable(error) ? 30 : undefined,
+                );
     if (failure.retryAfter) headers["retry-after"] = String(failure.retryAfter);
     return Response.json(
       {

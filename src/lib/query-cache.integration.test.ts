@@ -166,7 +166,9 @@ describe.skipIf(!testUrl)(
       return redis.keys(`${prefix}:*`);
     }
     async function dataKeys() {
-      return (await keys()).filter((key) => !key.endsWith(":generation"));
+      return (await keys())
+        .filter((key) => !key.endsWith(":generation"))
+        .sort();
     }
 
     it("keeps the member snapshot for exactly one day without sliding expiry", async () => {
@@ -324,6 +326,13 @@ describe.skipIf(!testUrl)(
     });
 
     it("reuses history aggregates on the next page and bounds admitted pages", async () => {
+      const actualKeys = redis.keys.bind(redis);
+      let reverse = false;
+      vi.spyOn(redis, "keys").mockImplementation(async (pattern) => {
+        const result = (await actualKeys(pattern)).sort();
+        reverse = !reverse;
+        return reverse ? result : result.reverse();
+      });
       const { member } = await seed();
       const initial = await getMemberHistoryReadModel(member.id, 1, 0);
       const query = vi.spyOn(postgres, "query");

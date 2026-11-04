@@ -19,6 +19,14 @@ The `Bound upload reservations with shared budgets` requirement already exists i
 
 Normalized game versions and champion names have a fixed 256 UTF-8 byte ceiling after the parser's existing trimming. Original filenames retain their supplied text with a 1,024 UTF-8 byte ceiling, allowing the desktop contract's 255 UTF-16 code units without changing that contract. Reject oversized values with `RoflParseError` instead of truncation. Validate replay fields in the parser and again before the write transaction; validate filenames before the duplicate branch because duplicate audits also consume this input. Existing browser/desktop failure audit, bound cleanup and hash-deduplication behavior remain intact.
 
+## Bounded expired-upload cleanup
+
+The maintenance route has a sixty-second platform execution limit. Blob SDK retries can otherwise spend longer than that on a single list or delete. Race each operation against an explicit timer of at most five seconds, pass an AbortController signal to the SDK, and abort when the timer wins. The race also bounds an SDK retry backoff or implementation that ignores cancellation; its late settlement must not resume deletion, audit insertion or reservation finalization in this worker.
+
+Capture a fifty-second monotonic deadline at reconciliation entry. Do not admit another candidate after it expires, and cap each new Blob wait by the smaller of five seconds and the remaining batch budget. A claimed row that cannot finish its Blob work follows the existing exact-claim failure reset, so a successor claim and previous terminal audits remain untouched. Successful earlier rows remain committed and unclaimed candidates remain available to a later run. Keep the fifty-row maximum, canonical in-house/tournament Blob protection and ten-minute stale-claim recovery unchanged.
+
+This is a bound on admission and Blob waits, not a hard overall execution deadline: PostgreSQL reads, transactions and failure/reset bookkeeping are not preempted. The ten-second difference from the route limit is headroom for bookkeeping, not a database latency guarantee. Timed-out deletes may already have reached Blob; retain the binding and reconcile again rather than inventing a terminal result. Database slowness and actual deployment execution still require the existing operational verification.
+
 ## Remaining verification
 
 Confirm the required schema, CRON_SECRET and schedule on the target deployment, then observe real cleanup. Verify normalized ingress identity and shared budgets using actual PostgreSQL connections. Existing local and historical deployment results do not establish those observations. Deleted dated reports remain available in Git history.

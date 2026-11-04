@@ -4,6 +4,7 @@ import { cacheMetric, measureCache } from "@/lib/cache-metrics";
 const CDN = "https://ddragon.leagueoflegends.com";
 const DAY_SECONDS = 86_400;
 const MAX_CATALOGS = 8;
+const FAILURE_COOLDOWN_MS = 5_000;
 
 export type GameAsset = { name: string; iconUrl: string };
 type Catalog = {
@@ -14,6 +15,7 @@ type CacheEntry = {
   value?: Catalog;
   pending?: Promise<Catalog>;
   expiresAt: number;
+  failedUntil?: number;
 };
 const catalogs = new Map<string, CacheEntry>();
 const emptyCatalog = (): Catalog => ({
@@ -104,7 +106,11 @@ async function loadCatalog(patch: string): Promise<Catalog> {
   cacheMetric("asset_catalog", 0, "miss");
   catalogs.delete(patch);
   if (catalogs.size >= MAX_CATALOGS) {
-    const oldest = [...catalogs].find(([, entry]) => !entry.pending);
+    // Keep failed slots through their cooldown, as well as in-flight slots.
+    // Otherwise a mixed-version page could evict failures and immediately retry.
+    const oldest = [...catalogs].find(
+      ([, entry]) => !entry.pending && (entry.failedUntil ?? 0) <= Date.now(),
+    );
     if (!oldest) return emptyCatalog();
     catalogs.delete(oldest[0]);
   }
@@ -113,6 +119,12 @@ async function loadCatalog(patch: string): Promise<Catalog> {
   entry.pending = (async () => {
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
+    const failed = (result: Catalog) => {
+      entry.failedUntil = Date.now() + FAILURE_COOLDOWN_MS;
+      entry.expiresAt = entry.failedUntil;
+      entry.value = result;
+      return result;
+    };
     try {
       const result = await Promise.race([
         fetchCatalog(patch, controller.signal),
@@ -126,15 +138,14 @@ async function loadCatalog(patch: string): Promise<Catalog> {
       if (result.champions.size && result.items.size) {
         entry.value = result;
         entry.expiresAt = Date.now() + DAY_SECONDS * 1000;
-      }
+      } else return failed(result);
       return result;
     } catch {
-      return emptyCatalog();
+      return failed(emptyCatalog());
     } finally {
       clearTimeout(timer);
       controller.abort();
       entry.pending = undefined;
-      if (!entry.value) catalogs.delete(patch);
     }
   })();
   return entry.pending;
