@@ -329,7 +329,8 @@ describe("stored migrations and replay ingestion", () => {
           gameId: result.gameId,
           duplicate: true,
         });
-        expect(transactions).toHaveBeenCalledTimes(2);
+        // Duplicate confirmation locks the game against concurrent deletion.
+        expect(transactions).toHaveBeenCalledTimes(3);
       } finally {
         await client.exec(`
           DROP TRIGGER fail_test_ingest_once ON game_participants;

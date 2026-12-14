@@ -1304,7 +1304,7 @@ describe.skipIf(!testUrl)(
       const { game } = await seed();
       await getGameDetailReadModel(game.id);
       await getGameListReadModel(25, undefined);
-      await setGameComment(game.id, "코멘트");
+      await setGameComment(game.id.toUpperCase(), "코멘트");
       expect((await getGameDetailReadModel(game.id)).game?.comment).toBe(
         "코멘트",
       );
@@ -1321,8 +1321,14 @@ describe.skipIf(!testUrl)(
       expect(await searchStoredNicknames("player")).toEqual([]);
       const detail = await getGameDetailReadModel(game.id);
       expect(typeof detail.game?.excludedAt).toBe("string");
+      expect(await getGameDetailReadModel(game.id.toUpperCase())).toEqual(
+        detail,
+      );
       expect(await getGameDetailReadModel(game.id)).toEqual(detail);
       await setGameExcluded(game.id, false);
+      expect(
+        (await getGameDetailReadModel(game.id.toUpperCase())).game?.excludedAt,
+      ).toBeNull();
       expect(await searchStoredNicknames("player")).toHaveLength(1);
     });
 

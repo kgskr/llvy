@@ -98,32 +98,41 @@ export async function ingestReplay(input: {
   };
   const fileHash = sha256Hex(input.bytes);
 
+  async function confirmDuplicate(tx: DbTransaction) {
+    // Serialize against permanent deletion until the duplicate result commits.
+    const [game] = await tx
+      .select({ id: games.id })
+      .from(games)
+      .where(eq(games.fileHash, fileHash))
+      .limit(1)
+      .for("key share");
+    if (!game) return null;
+    const result = { gameId: game.id, duplicate: true };
+    if (input.actor && !input.desktop)
+      await auditResult(
+        tx,
+        input.actor,
+        input.uploadId,
+        game.id,
+        true,
+        input.originalFilename,
+        fileHash,
+      );
+    await input.desktop?.finalize(tx, result, fileHash);
+    return result;
+  }
+
   const existing = await db
     .select({ id: games.id })
     .from(games)
     .where(eq(games.fileHash, fileHash))
     .limit(1);
-  if (existing.length > 0) {
-    if (input.actor)
-      await db.transaction(async (tx) => {
-        await authorize(tx);
-        if (!input.desktop)
-          await auditResult(
-            tx,
-            input.actor!,
-            input.uploadId,
-            existing[0].id,
-            true,
-            input.originalFilename,
-            fileHash,
-          );
-        await input.desktop?.finalize(
-          tx,
-          { gameId: existing[0].id, duplicate: true },
-          fileHash,
-        );
-      });
-    return { gameId: existing[0].id, duplicate: true };
+  if (existing.length) {
+    const duplicate = await db.transaction(async (tx) => {
+      await authorize(tx);
+      return confirmDuplicate(tx);
+    });
+    if (duplicate) return duplicate;
   }
 
   // Throws RoflParseError for unsupported/corrupt files (caught by the caller).
@@ -163,30 +172,11 @@ export async function ingestReplay(input: {
         .onConflictDoNothing({ target: games.fileHash })
         .returning({ id: games.id });
 
-      // Lost a race with a concurrent upload of the same replay: nothing else has
-      // been written, so just return the winner's game id.
       if (inserted.length === 0) {
-        const row = await tx
-          .select({ id: games.id })
-          .from(games)
-          .where(eq(games.fileHash, fileHash))
-          .limit(1);
-        if (input.actor && !input.desktop)
-          await auditResult(
-            tx,
-            input.actor,
-            input.uploadId,
-            row[0].id,
-            true,
-            input.originalFilename,
-            fileHash,
-          );
-        await input.desktop?.finalize(
-          tx,
-          { gameId: row[0].id, duplicate: true },
-          fileHash,
-        );
-        return { gameId: row[0].id, duplicate: true };
+        const duplicate = await confirmDuplicate(tx);
+        if (duplicate) return duplicate;
+        // The conflicting row was deleted between INSERT and the locking read.
+        throw new ConcurrentReplayDeletion();
       }
 
       const gameId = inserted[0].id;
@@ -289,8 +279,10 @@ function compareParticipantIdentity(
   return leftKey < rightKey ? -1 : leftKey > rightKey ? 1 : 0;
 }
 
+class ConcurrentReplayDeletion extends Error {}
+
 /** Mixed legacy/PUUID identities can still acquire conflicting locks. Retry
- * only PostgreSQL errors that guarantee rollback, never a lost COMMIT reply. */
+ * only known rollback cases, never a lost COMMIT reply. */
 async function retryRolledBackTransaction<T>(
   work: () => Promise<T>,
 ): Promise<T> {
@@ -301,7 +293,9 @@ async function retryRolledBackTransaction<T>(
       const code = postgresErrorCode(error);
       if (
         attempt >= MAX_TRANSACTION_ATTEMPTS ||
-        (code !== "40P01" && code !== "40001")
+        (!(error instanceof ConcurrentReplayDeletion) &&
+          code !== "40P01" &&
+          code !== "40001")
       ) {
         throw error;
       }

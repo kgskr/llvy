@@ -1,3 +1,4 @@
+import { withinBlobDeadline } from "./blob-deadline";
 import "server-only";
 
 import { del, list } from "@vercel/blob";
@@ -19,33 +20,8 @@ import { getBlobStoreConfig } from "@/lib/blob-store";
 const EXPIRY_GRACE_MS = 24 * 60 * 60 * 1000;
 const CLAIM_TIMEOUT_MS = 10 * 60 * 1000;
 const MAX_BATCH = 50;
-const BLOB_WAIT_MS = 5_000;
-const BATCH_ADMISSION_MS = 50_000;
 
-async function withinBlobDeadline<T>(
-  remainingMs: number,
-  work: (signal: AbortSignal) => Promise<T>,
-): Promise<T> {
-  if (remainingMs <= 0) throw new Error("Upload cleanup budget exhausted.");
-  const controller = new AbortController();
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const expired = new Promise<never>((_resolve, reject) => {
-    timer = setTimeout(
-      () => {
-        // AbortError stops SDK retries. The race also bounds retry backoff or
-        // an SDK request that ignores cancellation; late results cannot resume us.
-        controller.abort();
-        reject(new Error("Upload cleanup Blob request timed out."));
-      },
-      Math.min(BLOB_WAIT_MS, remainingMs),
-    );
-  });
-  try {
-    return await Promise.race([work(controller.signal), expired]);
-  } finally {
-    clearTimeout(timer);
-  }
-}
+const BATCH_ADMISSION_MS = 50_000;
 
 /** Reconcile only old, server-reserved paths. A committed game's Blob is kept. */
 export async function reconcileExpiredUploads(): Promise<{

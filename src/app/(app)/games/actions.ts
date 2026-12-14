@@ -1,15 +1,22 @@
 "use server";
 
+import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 
 import { validateGameDateInput } from "@/lib/game-date";
 import { validateGameComment } from "@/lib/game-comment";
 import {
+  deleteGame,
   setGameComment,
   setGameExcluded,
   setGamePlayedAt,
 } from "@/lib/game-mutations";
-import { assertAdmin, ForbiddenError, UnauthorizedError } from "@/lib/session";
+import {
+  assertUploader,
+  assertAdmin,
+  ForbiddenError,
+  UnauthorizedError,
+} from "@/lib/session";
 import { isUuid } from "@/lib/validation";
 
 type GameActionResult = { status: "success" | "error"; message: string };
@@ -17,13 +24,20 @@ export type GameActionState = GameActionResult | null;
 
 async function runGameAction(
   action: () => Promise<GameActionResult>,
+  allowOriginalUploader = false,
 ): Promise<GameActionResult> {
   try {
-    await assertAdmin();
+    if (allowOriginalUploader) await assertUploader();
+    else await assertAdmin();
     return await action();
   } catch (error) {
     if (error instanceof ForbiddenError) {
-      return { status: "error", message: "관리자 권한이 필요합니다." };
+      return {
+        status: "error",
+        message: allowOriginalUploader
+          ? "본인이 등록한 경기만 처리할 수 있습니다."
+          : "관리자 권한이 필요합니다.",
+      };
     }
     if (error instanceof UnauthorizedError) {
       return {
@@ -60,27 +74,47 @@ export async function setGameExcludedAction(
   _previousState: GameActionState,
   formData: FormData,
 ): Promise<GameActionState> {
-  return runGameAction(async () => {
+  return runGameAction(
+    async () => {
+      const gameId = formData.get("gameId");
+      if (!isUuid(gameId)) return INVALID_GAME;
+      const excluded = formData.get("excluded");
+      if (excluded !== "true" && excluded !== "false") {
+        return {
+          status: "error",
+          message: "경기를 제외할지 복구할지 선택하세요.",
+        };
+      }
+      if (!(await setGameExcluded(gameId, excluded === "true")))
+        return MISSING_GAME;
+      revalidateGames();
+      return {
+        status: "success",
+        message:
+          excluded === "true"
+            ? "경기를 제외했습니다. 관리자 또는 오너가 복구할 수 있습니다."
+            : "경기를 복구했습니다.",
+      };
+    },
+    formData.get("excluded") === "true",
+  );
+}
+
+export async function deleteGameAction(
+  _previousState: GameActionState,
+  formData: FormData,
+): Promise<GameActionState> {
+  const result = await runGameAction(async () => {
     const gameId = formData.get("gameId");
     if (!isUuid(gameId)) return INVALID_GAME;
-    const excluded = formData.get("excluded");
-    if (excluded !== "true" && excluded !== "false") {
-      return {
-        status: "error",
-        message: "경기를 제외할지 복구할지 선택하세요.",
-      };
-    }
-    if (!(await setGameExcluded(gameId, excluded === "true")))
-      return MISSING_GAME;
+    if (formData.get("confirm") !== "delete")
+      return { status: "error", message: "영구 삭제 확인란을 선택하세요." };
+    if (!(await deleteGame(gameId, true))) return MISSING_GAME;
     revalidateGames();
-    return {
-      status: "success",
-      message:
-        excluded === "true"
-          ? "경기를 제외했습니다. 제외된 경기에서 언제든 복구할 수 있습니다."
-          : "경기를 복구했습니다.",
-    };
-  });
+    return { status: "success", message: "경기를 삭제했습니다." };
+  }, true);
+  if (result.status === "success") redirect("/games");
+  return result;
 }
 
 export async function updateGameDateAction(

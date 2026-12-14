@@ -1,5 +1,6 @@
 import "server-only";
 
+import { registeredReplay } from "./replay-attribution";
 import { redirect } from "next/navigation";
 
 import {
@@ -57,8 +58,11 @@ export async function getMembersReadModel() {
   };
 }
 
-export async function getGameDetailReadModel(id: string) {
-  const role = await readRole();
+export async function getGameDetailReadModel(inputId: string) {
+  const id = inputId.toLowerCase();
+  const session = await getReadSession();
+  if (!session) redirect("/login");
+  const { role } = session;
   const context = await prepareCache([`game:${id}`, "members", "accounts"]);
   const projected = await cachedQuery(
     { query: "game-detail-v2", role, args: [id], policy: "detail" },
@@ -98,7 +102,11 @@ export async function getGameDetailReadModel(id: string) {
     },
     context,
   );
-  return { role, game: projected };
+  const ownReplay =
+    role === "uploader" &&
+    projected !== null &&
+    (await registeredReplay(session.accountId, projected.id));
+  return { role, game: projected, ownReplay };
 }
 
 export async function getMemberHistoryReadModel(

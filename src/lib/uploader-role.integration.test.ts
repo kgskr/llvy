@@ -58,6 +58,7 @@ import { lockUploadAuthority, lockActorAuthority } from "./authority";
 import { listAuditLogs, withActorTransaction } from "./audit";
 import { createPendingUpload, getPendingUpload } from "./pending-upload-store";
 import { matchesUploadActor } from "./upload-actor";
+import { deleteGame, setGameExcluded } from "./game-mutations";
 import { ingestReplay } from "./ingest";
 import { saveMembership } from "./auth-store";
 import { CLIENT_ID, pkce } from "./desktop/protocol";
@@ -244,6 +245,99 @@ describe("uploader role capability and lifecycle", () => {
       );
     }
   });
+});
+
+describe("replay removal", () => {
+  async function submit(actor: Awaited<ReturnType<typeof createTestSession>>) {
+    const { uploadId, pathname } = await createPendingUpload(
+      actor.token,
+      actor,
+    );
+    const blobUrl =
+      "https://teststore.private.blob.vercel-storage.com/" + pathname;
+    return {
+      ...(await ingestReplay({
+        bytes: replayBytes(),
+        originalFilename: null,
+        lastModified: null,
+        actor,
+        uploadId,
+        blobUrl,
+      })),
+      blobUrl,
+    };
+  }
+  it("allows only the originating uploader to exclude and delete, preserving attribution and allowing re-registration", async () => {
+    const first = await createTestSession("uploader"),
+      second = await createTestSession("uploader");
+    const { gameId, blobUrl } = await submit(first);
+    expect((await submit(second)).duplicate).toBe(true);
+    vi.mocked(del).mockClear();
+    for (const actor of [second, await createTestSession("viewer")]) {
+      mocks.token = actor.token;
+      await expect(setGameExcluded(gameId, true)).rejects.toThrow(
+        ForbiddenError,
+      );
+      await expect(deleteGame(gameId, true)).rejects.toThrow(ForbiddenError);
+    }
+    mocks.token = first.token;
+    expect(await setGameExcluded(gameId, true)).toBe(true);
+    await expect(setGameExcluded(gameId, false)).rejects.toThrow(
+      ForbiddenError,
+    );
+    expect(await deleteGame(gameId, false)).toBe(false);
+    expect(del).not.toHaveBeenCalled();
+    vi.mocked(del).mockRejectedValueOnce(new Error("offline"));
+    await expect(deleteGame(gameId, true)).rejects.toThrow();
+    expect(await db.select().from(gameParticipants)).not.toHaveLength(0);
+    expect(
+      await db
+        .select()
+        .from(auditLogs)
+        .where(eq(auditLogs.action, "game.deleted")),
+    ).toHaveLength(0);
+    expect(await deleteGame(gameId, true)).toBe(true);
+    expect(del).toHaveBeenLastCalledWith(
+      blobUrl,
+      expect.objectContaining({ token: process.env.BLOB_READ_WRITE_TOKEN }),
+    );
+    expect(await db.select().from(games)).toHaveLength(0);
+    expect(await db.select().from(gameParticipants)).toHaveLength(0);
+    expect(await db.select().from(riotAccounts)).not.toHaveLength(0);
+    expect(
+      await db
+        .select()
+        .from(auditLogs)
+        .where(eq(auditLogs.action, "game.deleted")),
+    ).toHaveLength(1);
+    expect(
+      await db
+        .select()
+        .from(auditLogs)
+        .where(eq(auditLogs.action, "replay.processed")),
+    ).toHaveLength(2);
+    expect(await submit(second)).toMatchObject({
+      duplicate: false,
+      gameId: expect.not.stringMatching(gameId),
+    });
+  });
+  it.each(["owner", "admin"] as const)(
+    "allows %s to delete active games but rejects foreign paths",
+    async (role) => {
+      const { gameId, blobUrl } = await submit(
+        await createTestSession("uploader"),
+      );
+      if (role === "admin")
+        mocks.token = (await createTestSession("admin")).token;
+      vi.mocked(del).mockClear();
+      await db.update(games).set({ blobUrl: blobUrl + "?alias" });
+      await expect(deleteGame(gameId, true)).rejects.toThrow();
+      expect(del).not.toHaveBeenCalled();
+      await db.update(games).set({ blobUrl });
+      expect(await deleteGame(gameId, true)).toBe(true);
+      expect(del).toHaveBeenCalledTimes(1);
+    },
+  );
 });
 
 describe("uploader replay attribution", () => {

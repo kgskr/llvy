@@ -23,6 +23,7 @@ const ACTION_LABELS: Record<string, string> = {
   "account.unlinked": "라이엇 계정 연결 해제",
   "game.date_updated": "게임 날짜 수정",
   "game.date_restored": "게임 날짜 복원",
+  "game.deleted": "경기 영구 삭제",
   "game.excluded": "게임 제외",
   "game.restored": "게임 복구",
   "game.comment_updated": "게임 코멘트 수정",

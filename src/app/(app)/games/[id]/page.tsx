@@ -15,6 +15,7 @@ import {
 } from "@/lib/format";
 
 import {
+  GameDeleteForm,
   GameDateForm,
   GameCommentForm,
   GameFeedbackProvider,
@@ -42,7 +43,7 @@ export default async function GameDetailPage({
   searchParams: Promise<{ page?: string | string[]; view?: string | string[] }>;
 }) {
   const [{ id }, { page, view }] = await Promise.all([params, searchParams]);
-  const { game, role } = await getGameDetailReadModel(id);
+  const { game, role, ownReplay } = await getGameDetailReadModel(id);
   if (!game) notFound();
   const isAdmin = canManage(role);
   const returnToExcluded =
@@ -142,16 +143,17 @@ export default async function GameDetailPage({
             />
           </section>
         ) : null}
-        {isAdmin && !game.excludedAt ? (
+        {(isAdmin || ownReplay) && !game.excludedAt ? (
           <section className="card stack">
             <h2>경기 제외</h2>
             <p className="muted">
               잘못 올린 경기나 테스트 경기를 목록과 모임원 전적에서 제외합니다.
-              제외된 경기 목록에서 언제든 복구할 수 있습니다.
+              관리자 또는 오너가 제외된 경기 목록에서 복구할 수 있습니다.
             </p>
             <GameVisibilityForm gameId={game.id} excluded={false} />
           </section>
         ) : null}
+        {isAdmin || ownReplay ? <GameDeleteForm gameId={game.id} /> : null}
       </GameFeedbackProvider>
     </section>
   );

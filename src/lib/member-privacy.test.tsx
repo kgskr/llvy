@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   token: undefined as string | undefined,
   findSessionActor: vi.fn(),
   listMembers: vi.fn(),
+  registeredReplay: vi.fn(async () => false),
   gameDetail: vi.fn(),
   history: vi.fn(),
   listGames: vi.fn(),
@@ -30,6 +31,9 @@ vi.mock("@/lib/authority", () => ({
 }));
 vi.mock("@/lib/members", () => ({
   listMembersWithAccounts: mocks.listMembers,
+}));
+vi.mock("@/lib/replay-attribution", () => ({
+  registeredReplay: mocks.registeredReplay,
 }));
 vi.mock("@/lib/games", () => ({
   getGameDetail: mocks.gameDetail,
@@ -63,6 +67,7 @@ vi.mock("@/app/login/actions", () => ({ logout: vi.fn() }));
 vi.mock("@/app/(app)/games/forms", () => ({
   GameFeedbackProvider: ({ children }: { children: React.ReactNode }) =>
     children,
+  GameDeleteForm: () => <div data-management="delete" />,
   GameDateForm: () => <div data-management="date" />,
   GameCommentForm: () => <div data-management="comment" />,
   GameVisibilityForm: ({ excluded }: { excluded: boolean }) => (
@@ -256,6 +261,20 @@ describe("read model authorization and page privacy", () => {
     expect(mocks.history).not.toHaveBeenCalled();
   });
 
+  it("shows removal but no editing for the originating uploader", async () => {
+    await signIn("uploader");
+    mocks.registeredReplay.mockResolvedValueOnce(true);
+    const html = renderToStaticMarkup(
+      await GameDetailPage({
+        params: Promise.resolve({ id: GAME_ID }),
+        searchParams: Promise.resolve({}),
+      }),
+    );
+    for (const key of ["exclude", "delete"])
+      expect(html).toContain(`data-management="${key}"`);
+    for (const key of ["restore", "date", "comment"])
+      expect(html).not.toContain(`data-management="${key}"`);
+  });
   it.each(["viewer", "uploader", "admin", "owner"] as const)(
     "renders only permitted names, birth years, controls and navigation for %s",
     async (role) => {
@@ -293,6 +312,7 @@ describe("read model authorization and page privacy", () => {
       for (const html of [history, games, layout]) {
         expect(html.includes('href="/upload"')).toBe(role !== "viewer");
       }
+      expect(game.includes('data-management="delete"')).toBe(privileged);
       expect(game.includes('data-management="date"')).toBe(privileged);
       expect(game.includes('data-management="comment"')).toBe(privileged);
       expect(game.includes('data-management="exclude"')).toBe(privileged);

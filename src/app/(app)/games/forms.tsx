@@ -12,6 +12,7 @@ import { MIN_GAME_DATE_INPUT } from "@/lib/game-date";
 import { MAX_GAME_COMMENT_LENGTH } from "@/lib/game-comment";
 
 import {
+  deleteGameAction,
   restoreGameDateAction,
   setGameExcludedAction,
   updateGameDateAction,
@@ -260,5 +261,33 @@ export function GameCommentForm({
         </form>
       ) : null}
     </div>
+  );
+}
+
+export function GameDeleteForm({ gameId }: { gameId: string }) {
+  const [state, action, pending] = useActionState(deleteGameAction, null);
+  return (
+    <details className="card">
+      <summary>경기 영구 삭제</summary>
+      <form action={action} className="stack">
+        <input type="hidden" name="gameId" value={gameId} />
+        <p>
+          경기와 참가자 기록, 원본 리플레이 파일을 삭제합니다. 모임원과 Riot
+          계정, 감사 이력은 유지됩니다.
+        </p>
+        <label>
+          <input type="checkbox" name="confirm" value="delete" required /> 삭제
+          후 복구할 수 없음을 확인했습니다.
+        </label>
+        <button
+          type="submit"
+          className="button button-danger"
+          disabled={pending}
+        >
+          {pending ? "삭제 중…" : "경기와 원본 파일 영구 삭제"}
+        </button>
+        <Feedback state={state} />
+      </form>
+    </details>
   );
 }

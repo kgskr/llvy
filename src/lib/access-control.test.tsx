@@ -20,6 +20,7 @@ const mocks = vi.hoisted(() => ({
   countUnlinkedAccounts: vi.fn(),
   listMemberOptions: vi.fn(),
   getMemberHistory: vi.fn(),
+  deleteGame: vi.fn(),
   setGameExcluded: vi.fn(),
   setGamePlayedAt: vi.fn(),
   setGameComment: vi.fn(),
@@ -70,6 +71,7 @@ vi.mock("@/lib/members", () => ({
   listMemberOptions: mocks.listMemberOptions,
 }));
 vi.mock("@/lib/game-mutations", () => ({
+  deleteGame: mocks.deleteGame,
   setGameExcluded: mocks.setGameExcluded,
   setGamePlayedAt: mocks.setGamePlayedAt,
   setGameComment: mocks.setGameComment,
@@ -127,9 +129,13 @@ vi.mock("@/lib/champions", () => ({
 vi.mock("@/lib/game-assets", () => ({
   resolveGameAssets: async () => ({ champions: new Map(), items: new Map() }),
 }));
+vi.mock("@/lib/replay-attribution", () => ({
+  registeredReplay: async () => false,
+}));
 vi.mock("@/app/(app)/games/forms", () => ({
   GameFeedbackProvider: ({ children }: { children: React.ReactNode }) =>
     children,
+  GameDeleteForm: () => <form data-management="delete" />,
   GameDateForm: () => <form data-management="date" />,
   GameCommentForm: () => <form data-management="comment" />,
   GameVisibilityForm: ({ excluded }: { excluded: boolean }) => (
@@ -168,6 +174,7 @@ import {
   deleteMemberAction,
 } from "@/app/(app)/admin/actions";
 import {
+  deleteGameAction,
   setGameExcludedAction,
   updateGameDateAction,
   restoreGameDateAction,
@@ -234,7 +241,7 @@ function mutationForm() {
     memberId: randomUUID(),
     accountId: randomUUID(),
     gameId: GAME_ID,
-    excluded: "true",
+    excluded: "false", // Restoration always requires management authority.
     playedAt: "2026-10-02",
     comment: "  권한 테스트  ",
     role: "admin",
@@ -316,6 +323,21 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllEnvs());
 
 describe("actual session authorization at mutation entry points", () => {
+  it("denies viewer exclusion and deletion before reaching replay storage", async () => {
+    mocks.token = await sessionToken("viewer");
+    for (const action of [setGameExcludedAction, deleteGameAction]) {
+      expect(
+        (
+          await action(
+            null,
+            form({ gameId: GAME_ID, excluded: "true", confirm: "delete" }),
+          )
+        )?.status,
+      ).toBe("error");
+    }
+    expect(mocks.setGameExcluded).not.toHaveBeenCalled();
+    expect(mocks.deleteGame).not.toHaveBeenCalled();
+  });
   it("blocks viewer direct calls to every management action before any write", async () => {
     mocks.token = await sessionToken("viewer");
     await expect(assertAdmin()).rejects.toBeInstanceOf(ForbiddenError);

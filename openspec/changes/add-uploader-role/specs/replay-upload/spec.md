@@ -17,4 +17,4 @@ The system SHALL require current uploader, admin or owner authority before reser
 #### Scenario: Uploader uses either supported channel
 
 - **WHEN** an active uploader with its current grant uses the web upload flow or approves an upload-scoped desktop session
-- **THEN** the channel permits reservation, direct Blob transfer and processing with the same validation, duplicate rules, quotas and final persistence checks as admin/owner; manual game management remains forbidden
+- **THEN** the channel permits reservation, direct Blob transfer and processing with the same validation, duplicate rules, quotas and final persistence checks as admin/owner; manual game management remains forbidden except for browser exclusion and deletion of games the uploader originally registered

@@ -23,7 +23,7 @@
 
 ## 4. 웹 권한과 개인정보
 
-- [x] 4.1 layout·관리 landing·모임원/게임 화면·OAuth callback 경로 분류를 명시적 capability로 변경한다. uploader는 업로드만 추가로 표시하고 관리 UI는 숨긴다.
+- [x] 4.1 layout·관리 landing·모임원/게임 화면·OAuth callback 경로 분류를 명시적 capability로 변경한다. uploader는 업로드와 웹 본인 등록 경기 제외·삭제만 추가로 표시한다.
 - [x] 4.2 `/admin/users`와 계정 조회를 admin/owner에 제공하고 `업로더 권한 부여`/`업로더 권한 회수`를 구현한다. 관리자 controls·감사·가입 점검 운영 정보는 owner 전용으로 유지한다.
 - [x] 4.3 viewer/uploader 모두 member projection에 생년 조회를 허용하고 role별 cache key 타입과 영향받는 projection 버전을 갱신한다. 기존 TTL/revision을 유지하며 네 역할의 생년 제공 화면·API·HTML·RSC props와 목록의 `이름(생년)`/생년 없음 표시를 확인한다. 자동완성/검색 suggestion의 기존 최소 필드 계약은 유지한다.
 - [x] 4.4 `/upload`, `/api/uploads`, `/api/blob/upload`, `/api/process`, 최종 ingest를 upload guard로 연결한다. 기존 요청/응답·Blob 소유권·검증·중복/공유 예산을 보존하고 수동 관리 action은 uploader를 거부한다.

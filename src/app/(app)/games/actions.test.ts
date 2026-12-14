@@ -3,6 +3,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 const mocks = vi.hoisted(() => ({
+  deleteGame: vi.fn(),
   assertAdmin: vi.fn(),
   setGameExcluded: vi.fn(),
   setGamePlayedAt: vi.fn(),
@@ -12,11 +13,13 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("next/cache", () => ({ revalidatePath: mocks.revalidatePath }));
 vi.mock("@/lib/game-mutations", () => ({
+  deleteGame: mocks.deleteGame,
   setGameExcluded: mocks.setGameExcluded,
   setGamePlayedAt: mocks.setGamePlayedAt,
   setGameComment: mocks.setGameComment,
 }));
 vi.mock("@/lib/session", () => ({
+  assertUploader: mocks.assertAdmin,
   assertAdmin: mocks.assertAdmin,
   UnauthorizedError: class UnauthorizedError extends Error {},
   ForbiddenError: class ForbiddenError extends Error {},
@@ -25,14 +28,16 @@ vi.mock("@/lib/session", () => ({
 import { ForbiddenError, UnauthorizedError } from "@/lib/session";
 import {
   restoreGameDateAction,
+  deleteGameAction,
   setGameExcludedAction,
   updateGameDateAction,
   updateGameCommentAction,
 } from "./actions";
-import { GameCommentForm, GameDateForm } from "./forms";
+import { GameDeleteForm, GameCommentForm, GameDateForm } from "./forms";
 
 const GAME_ID = "0279e981-365c-4352-a993-aa130402c9d7";
 const ACTIONS = [
+  deleteGameAction,
   setGameExcludedAction,
   updateGameDateAction,
   restoreGameDateAction,
@@ -68,11 +73,29 @@ function expectHistoryRevalidated() {
 }
 
 describe("authenticated game mutations", () => {
+  it("requires confirmation on the form and server", async () => {
+    const html = renderToStaticMarkup(
+      createElement(GameDeleteForm, { gameId: GAME_ID }),
+    );
+    expect(html).toContain('type="checkbox"');
+    expect(html).toContain('required=""');
+    expect(
+      (await deleteGameAction(null, form({ gameId: GAME_ID })))?.status,
+    ).toBe("error");
+    expect(mocks.deleteGame).not.toHaveBeenCalled();
+    mocks.deleteGame.mockResolvedValue(true);
+    await expect(
+      deleteGameAction(null, form({ gameId: GAME_ID, confirm: "delete" })),
+    ).rejects.toThrow("NEXT_REDIRECT");
+    expect(mocks.deleteGame).toHaveBeenCalledWith(GAME_ID, true);
+    expectHistoryRevalidated();
+  });
   it("blocks every unauthenticated action before any database write", async () => {
     mocks.assertAdmin.mockRejectedValue(new UnauthorizedError());
     const data = form({
       gameId: GAME_ID,
       excluded: "true",
+      confirm: "delete",
       playedAt: "2026-10-02",
       comment: "코멘트",
     });
@@ -170,12 +193,14 @@ describe("authenticated game mutations", () => {
   });
 
   it("reports missing games for every mutation without claiming success", async () => {
+    mocks.deleteGame.mockResolvedValue(false);
     mocks.setGameExcluded.mockResolvedValue(false);
     mocks.setGamePlayedAt.mockResolvedValue(false);
     mocks.setGameComment.mockResolvedValue(false);
     const data = form({
       gameId: GAME_ID,
       excluded: "true",
+      confirm: "delete",
       playedAt: "2026-10-02",
       comment: "코멘트",
     });

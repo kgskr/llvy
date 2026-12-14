@@ -77,7 +77,7 @@ The data-access layer, each Server Action and each Route Handler SHALL enforce c
 
 #### Scenario: Viewer mutation and admin owner-only access
 
-- **WHEN** viewer directly invokes uploads or management mutations, uploader invokes management or permission/audit operations, or admin invokes administrator-grant/revoke or audit queries/actions
+- **WHEN** viewer directly invokes uploads or management mutations, uploader invokes management outside permitted original-game exclusion/deletion or permission/audit operations, or admin invokes administrator-grant/revoke or audit queries/actions
 - **THEN** access SHALL be denied before protected data is returned or business mutation is attempted
 
 #### Scenario: Privilege change with cached business data
@@ -99,7 +99,7 @@ The data-access layer, each Server Action and each Route Handler SHALL enforce c
 
 Mutation transactions SHALL revalidate active account and session, current guild and current owner identity or active grant of the required kind inside the transaction without Discord calls or membership-evidence TTL checks. They SHALL retain authority locks through commit using a consistent order shared with session/grant revocation and scheduled account suspension. Completed revocation/suspension SHALL prevent subsequent old-session mutations from committing. Replay final persistence SHALL perform the same local checks even after earlier upload authorization. Required external lookup for login, administrator/uploader grant and reconciliation SHALL precede their database transactions.
 
-Upload-capable authority SHALL NOT satisfy management capability. The transaction SHALL independently require uploader/admin/owner for replay ingestion and admin/owner for ordinary management. Uploader permission changes SHALL lock and revalidate the issuing administrator or owner as well as the target.
+Upload-capable authority SHALL NOT satisfy management capability. The transaction SHALL independently require uploader/admin/owner for replay ingestion and admin/owner for ordinary management. Browser exclusion/deletion by uploaders SHALL additionally require matching original registration inside the transaction. Uploader permission changes SHALL lock and revalidate the issuing administrator or owner as well as the target.
 
 #### Scenario: Mutation races revocation or daily suspension
 
@@ -123,7 +123,7 @@ Upload-capable authority SHALL NOT satisfy management capability. The transactio
 
 ### Requirement: Member names are visible while birth years and role capabilities remain protected
 
-Viewer and uploader SHALL receive original unmasked game-member names in member lists, history, game participant data and nickname-search results and selection lists. All four authenticated roles SHALL receive birth years on existing member-read surfaces that expose them to admin/owner, including their server payloads, HTML and client properties. Viewer and uploader SHALL NOT gain other privileged data or management capabilities. Nickname-only autocomplete SHALL expose only account ID, game name and tag line; unified member suggestions SHALL follow the member-name-search projection contract. Admin/owner SHALL retain full member data and existing upload/game/member management. Owner and admin SHALL manage uploader grants and read the bounded account list. Only owner SHALL manage administrator grants, query audits and read owner-only reconciliation status. Uploader SHALL have upload capability but no manual member/account/game management capability. Authentication separation SHALL NOT create a login-to-game-member mapping or expose unrelated privileged information through cache/client DTOs. Shared cache namespaces SHALL distinguish incompatible projection contracts.
+Viewer and uploader SHALL receive original unmasked game-member names in member lists, history, game participant data and nickname-search results and selection lists. All four authenticated roles SHALL receive birth years on existing member-read surfaces that expose them to admin/owner, including their server payloads, HTML and client properties. Viewer and uploader SHALL NOT gain other privileged data or management capabilities. Nickname-only autocomplete SHALL expose only account ID, game name and tag line; unified member suggestions SHALL follow the member-name-search projection contract. Admin/owner SHALL retain full member data and existing upload/game/member management. Owner and admin SHALL manage uploader grants and read the bounded account list. Only owner SHALL manage administrator grants, query audits and read owner-only reconciliation status. Uploader SHALL have upload capability and browser exclusion/deletion of their original games only, without other manual member/account/game management capability. Authentication separation SHALL NOT create a login-to-game-member mapping or expose unrelated privileged information through cache/client DTOs. Shared cache namespaces SHALL distinguish incompatible projection contracts.
 
 #### Scenario: Viewer browses member data after Discord login
 

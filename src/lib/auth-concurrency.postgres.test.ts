@@ -14,10 +14,12 @@ import {
 import * as schema from "@/db/schema";
 
 const state = vi.hoisted(() => ({
+  deleteBlob: vi.fn<() => Promise<void>>(),
   token: undefined as string | undefined,
   pool: undefined as import("pg").Pool | undefined,
   queries: [] as { query: string; params: unknown[] }[],
 }));
+vi.mock("@vercel/blob", () => ({ del: state.deleteBlob }));
 vi.mock("server-only", () => ({}));
 vi.mock("next/headers", () => ({
   cookies: async () => ({
@@ -83,7 +85,7 @@ import { createLoginAttempt, consumeLoginAttempt } from "@/lib/oauth-attempts";
 import { db } from "@/db";
 import { bumpCacheRevisions, readCacheRevision } from "./cache-revisions";
 import { createMember, deleteMember, linkAccount } from "./member-mutations";
-import { setGameExcluded, setGamePlayedAt } from "./game-mutations";
+import { deleteGame, setGameExcluded, setGamePlayedAt } from "./game-mutations";
 import { ingestReplay } from "./ingest";
 import { replayBytes, replayPlayer } from "@/test/replay";
 import { eq } from "drizzle-orm";
@@ -891,6 +893,50 @@ describe.skipIf(!process.env.REPLAY_POSTGRES_TEST_URL)(
           ])
         ).rows[0].name,
       ).toBe("변경 전");
+    });
+
+    it("registers a new game when a concurrent permanent deletion wins the row lock", async () => {
+      const actor = await loginCacheOwner();
+      vi.stubEnv("BLOB_READ_WRITE_TOKEN", "vercel_blob_rw_fixture_test");
+      vi.stubEnv("BLOB_ACCESS", "private");
+      const prefix = "https://fixture.private.blob.vercel-storage.com/replays/";
+      const input = {
+        actor,
+        bytes: replayBytes(),
+        originalFilename: "race.rofl",
+        lastModified: null,
+        blobUrl: prefix + FIRST + ".rofl",
+      };
+      const original = await ingestReplay(input);
+      const started = Promise.withResolvers<void>();
+      const release = Promise.withResolvers<void>();
+      state.deleteBlob.mockImplementationOnce(async () => {
+        started.resolve();
+        await release.promise;
+      });
+      const deletion = deleteGame(original.gameId, true);
+      await Promise.race([
+        started.promise,
+        deletion.then(() => {
+          throw new Error("Blob deletion not reached");
+        }),
+      ]);
+      const replacement = ingestReplay({
+        ...input,
+        blobUrl: prefix + SECOND + ".rofl",
+      });
+      try {
+        await waitForLock(false);
+      } finally {
+        release.resolve();
+      }
+      expect(await deletion).toBe(true);
+      const game = await replacement;
+      expect(game.duplicate).toBe(false);
+      expect(game.gameId).not.toBe(original.gameId);
+      expect(
+        (await state.pool!.query("SELECT id,blob_url FROM games")).rows,
+      ).toEqual([{ id: game.gameId, blob_url: prefix + SECOND + ".rofl" }]);
     });
 
     it("serializes overlapping member, game and ingest writers after business locks without losing revisions", async () => {

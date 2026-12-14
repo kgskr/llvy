@@ -2,11 +2,11 @@
 
 ### Requirement: Uploader adds replay upload to shared member-read capabilities
 
-The system SHALL support viewer, uploader, admin and owner with Korean labels `일반 사용자`, `업로더`, `관리자`, `서비스 오너`. All four authenticated roles SHALL receive birth years on existing member-read surfaces that expose them to admin/owner. Uploader SHALL retain the same member-read capabilities as viewer and gain web/desktop replay reservation, transfer, processing and own-upload status. Birth-year access SHALL NOT grant other privileged data or management capabilities. Existing minimal autocomplete and member-suggestion projections SHALL remain unchanged for all roles. Replay ingestion MAY perform its existing automatic game/participant/account persistence. Uploader SHALL NOT gain manual member/Riot-account mutations, game date/exclusion/deletion, login-account listing, grant management, audit access or owner-only maintenance reporting. Admin and owner SHALL retain their existing management and upload authority. Every capability guard SHALL use explicit allowed roles and reject unknown roles.
+The system SHALL support viewer, uploader, admin and owner with Korean labels `일반 사용자`, `업로더`, `관리자`, `서비스 오너`. All four authenticated roles SHALL receive birth years on existing member-read surfaces that expose them to admin/owner. Uploader SHALL retain the same member-read capabilities as viewer and gain web/desktop replay reservation, transfer, processing and own-upload status. Birth-year access SHALL NOT grant other privileged data or management capabilities. Existing minimal autocomplete and member-suggestion projections SHALL remain unchanged for all roles. Replay ingestion MAY perform its existing automatic game/participant/account persistence. Uploader SHALL NOT gain manual member/Riot-account mutations, game date/comment/restoration or exclusion/deletion of games they did not originate, login-account listing, grant management, audit access or owner-only maintenance reporting. Admin and owner SHALL retain their existing management and upload authority. Every capability guard SHALL use explicit allowed roles and reject unknown roles.
 
 #### Scenario: Uploader bypasses hidden controls
 
-- **WHEN** uploader directly calls a management Server Action, DAL operation or route
+- **WHEN** uploader directly calls a management operation outside browser exclusion/deletion of their original uploads through a Server Action, DAL operation or route
 - **THEN** the server rejects the request before mutation or privileged data disclosure regardless of UI state
 
 #### Scenario: Ingestion contains normal automatic persistence
