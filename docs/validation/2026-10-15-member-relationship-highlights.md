@@ -10,7 +10,7 @@
 
 ## 검증
 
-- 최종 검사는 프로젝트 기준인 Node 24.21.0에서 `LLVY_REDIS_TEST_URL`, `LLVY_POSTGRES_TEST_URL`, `LLVY_CACHE_BENCHMARK=1`을 설정한 `npm run check`로 실행했다. 폐기 가능한 로컬 Redis 7과 PostgreSQL 17을 사용해 55개 파일·886개 검사 통과, 개인 리플레이 4개 검사 건너뜀을 확인했다. lint/typecheck/build/format도 모두 통과했다.
+- 최종 검사는 프로젝트 기준인 Node 24.21.0에서 `REPLAY_REDIS_TEST_URL`, `REPLAY_POSTGRES_TEST_URL`, `REPLAY_CACHE_BENCHMARK=1`을 설정한 `npm run check`로 실행했다. 폐기 가능한 로컬 Redis 7과 PostgreSQL 17을 사용해 55개 파일·886개 검사 통과, 개인 리플레이 4개 검사 건너뜀을 확인했다. lint/typecheck/build/format도 모두 통과했다.
 - 초기 Node 26.5.0 검사(873개 통과, 17개 건너뜀) 이후 리뷰에서 런타임 보완 의견이 있어 위 Node 24 최종 검사로 재확인했다. 실제 PostgreSQL 동시성 12개와 선택적 캐시 workload도 최종 검사에 포함했다.
 - 관계 집계·기존 전적·권한·개인정보·새 블록 렌더링의 집중 검사 85개 통과. 관계별 2/3경기 경계, 양쪽 다중 계정 합산, 페이지 독립성, 제외/불명/중복 참가, 본인 관점의 상대 승률, 미정만 있는 관계와 0% 승률, 동률 순위를 확인했다.
 - SQL 호출 spy로 관계 집계가 한 번의 질의로 실행되고, Redis hit와 다음 페이지에서 반복되지 않음을 확인했다. 이름 수정 시 관계 이름은 갱신되지만 기존 챔피언 집계는 재실행되지 않는다. 경기 제외/복원, 연결 해제/복구, 회원 삭제 후 후보 갱신을 확인했다.

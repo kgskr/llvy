@@ -17,12 +17,11 @@ export function isReplaySubmissionUnavailable(error: unknown) {
   );
 }
 
-export async function lockReplayPolicy(tx: DbTransaction, tournament = false) {
+export async function lockReplayPolicy(tx: DbTransaction) {
   const [policy] = await tx
     .select()
     .from(replayStoragePolicy)
     .where(eq(replayStoragePolicy.id, "replays"))
     .for("share");
-  if (!policy || policy.paused || (tournament && !policy.tournamentEnabled))
-    throw new ReplaySubmissionUnavailable();
+  if (!policy || policy.paused) throw new ReplaySubmissionUnavailable();
 }

@@ -38,7 +38,7 @@
 
 ## 8. 웹 빌드와 배포의 독립성
 
-- [x] 8.1 LLVY 단독 체크아웃의 기존 npm 빌드·검증·배포가 업로더나 Worker 파일에 의존하지 않음을 확인한다. Windows CI·client-only 경로 필터는 LLVY에 추가하지 않는다.
+- [x] 8.1 서비스 단독 체크아웃의 기존 npm 빌드·검증·배포가 업로더나 Worker 파일에 의존하지 않음을 확인한다. Windows CI·client-only 경로 필터는 서비스에 추가하지 않는다.
 
 ## 9. 자동 회귀 및 실제 PostgreSQL 검증
 
@@ -46,7 +46,7 @@
 - [ ] 9.2 실제 disposable localhost PostgreSQL 다중 연결로 code 소비, refresh 회전, 마지막 예산 경쟁, 동일 기기/키 최초 동시 예약, 반대 순서로 입력한 budget 키, 삽입/감사 실패 후 예산 rollback, 명시적 grant 회수 및 탈퇴/device 회수와 최종 저장의 lock 경쟁을 재현해 검증한다.
 - [ ] 9.3 응답 유실·미확정 PUT·8일차 멱등 키 재사용·429·처리 실행 중단의 서버 계약 fixture와 서버 측 테스트를 구현하고 앱이 소비할 버전을 기록한다.
 - [ ] 9.4 서버 변경에 대해 실제 replay 회귀, npm run check, git diff --check를 통과시키고 연계 앱 검증은 그 저장소의 commit/계약 버전과 결과를 연결한다.
-- [ ] 9.5 LLVY에서 openspec validate --all --strict와 서버 정식/델타 명세 대조를 수행한다. `blob-processing-ownership`의 웹·데스크톱 바인딩과 소비·만료·결과 조회 규칙이 `desktop-replay-upload-api` 및 구현과 일치하는지 확인한다. 앱의 별도 검증 결과를 서버 구현 증거로 대신하지 않는다.
+- [ ] 9.5 서비스에서 openspec validate --all --strict와 서버 정식/델타 명세 대조를 수행한다. `blob-processing-ownership`의 웹·데스크톱 바인딩과 소비·만료·결과 조회 규칙이 `desktop-replay-upload-api` 및 구현과 일치하는지 확인한다. 앱의 별도 검증 결과를 서버 구현 증거로 대신하지 않는다.
 - [ ] 9.6 사전 duplicate·신규 game·unique 경합 duplicate 각각에서 finalizer 실패/claim 만료의 전체 rollback, 성공 후 응답 유실의 결과 복구, canonical Blob 보존과 웹 회귀를 검증한다. 감사 메타데이터 실제 저장 및 한도 snapshot 이후 다른 클라이언트의 소진 UI도 확인한다.
 
 ## 10. 외부 서비스와 실제 사용자 PC 검증

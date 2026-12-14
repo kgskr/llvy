@@ -15,10 +15,10 @@
 
 Node.js 24.21.0, 폐기 가능한 로컬 PostgreSQL 17과 Valkey 9를 사용한다. Discord·Blob은 모의 처리하고 실제 회원/리플레이 데이터를 사용하지 않는다.
 
-- `LLVY_POSTGRES_TEST_URL=... npm run test:auth-postgres`: 26개 통과. uploader 동시 부여, admin/uploader 경쟁, 부여자 회수 중 provider 응답, 회수·승격·탈퇴와 최종 저장 경합을 포함한다.
-- `LLVY_POSTGRES_TEST_URL=... node scripts/test-uploader-role-migration.mjs`: transaction 실패 rollback, 기존 행 보존, 활성 grant unique, raw SQL 재실행 거부를 확인했다. 정상 운영 적용은 Drizzle journal을 사용하는 `npm run db:migrate`다.
+- `REPLAY_POSTGRES_TEST_URL=... npm run test:auth-postgres`: 26개 통과. uploader 동시 부여, admin/uploader 경쟁, 부여자 회수 중 provider 응답, 회수·승격·탈퇴와 최종 저장 경합을 포함한다.
+- `REPLAY_POSTGRES_TEST_URL=... node scripts/test-uploader-role-migration.mjs`: transaction 실패 rollback, 기존 행 보존, 활성 grant unique, raw SQL 재실행 거부를 확인했다. 정상 운영 적용은 Drizzle journal을 사용하는 `npm run db:migrate`다.
 - PostgreSQL·Valkey를 연결한 `VITEST_MAX_WORKERS=2 npm run check`: 1,010개 통과, 5개 선택 검사 생략. lint·타입·프로덕션 빌드 통과. 마지막 포맷 단계의 문서 서식 한 건을 수정했고 `npm run format` 재실행이 통과했다.
-- `openspec validate --all --strict`: LLVY 28개, 앱 1개 통과. `git diff --check`와 신규 파일 형식 검사를 통과했다.
+- `openspec validate --all --strict`: 서비스 28개, 앱 1개 통과. `git diff --check`와 신규 파일 형식 검사를 통과했다.
 - 앱 저장소: `go test ./...`, `go vet ./...`, `go test -race ./...`, Windows amd64 교차 빌드 통과. 교차 빌드 산출물은 실제 Windows 실행 증거가 아니다.
 - React 점검: Server Action과 서비스의 현재 권한 재검증, owner 조건 안의 운영 조회, 독립 조회의 병렬 실행, 최소 Client props, pending 버튼 비활성화와 상태 안내를 확인했다. 실제 화면 조작·접근성 검증은 별도다.
 
@@ -35,7 +35,7 @@ PostgreSQL/Redis 테스트 URL은 localhost 전용 폐기 DB/캐시를 사용한
 
 ## 남은 완료 조건
 
-1. 계약 원본 `fe32e8a93a426b0446338d24c201c5b778dab682`를 LLVY의 별도 로컬 `uploader-role-contract` ref에 고정하고 앱의 `contracts/desktop-v1/source.json`, 사본·파일별 SHA-256을 맞췄다. 이 commit은 schema/fixture 두 파일만 변경하며 현재 main과 기존 인덱스는 유지했다. 원격 계약 공개와 호환 서버/앱 배포는 아직 남아 있다.
+1. 계약 원본 `fe32e8a93a426b0446338d24c201c5b778dab682`를 서비스의 별도 로컬 `uploader-role-contract` ref에 고정하고 앱의 `contracts/desktop-v1/source.json`, 사본·파일별 SHA-256을 맞췄다. 이 commit은 schema/fixture 두 파일만 변경하며 현재 main과 기존 인덱스는 유지했다. 원격 계약 공개와 호환 서버/앱 배포는 아직 남아 있다.
 2. 실제 브라우저에서 네 역할의 메뉴·직접 URL·부여/회수·생년·재로그인을 확인한다.
 3. 스테이징 Discord·Blob에서 실제 가입 확인, 웹/Windows 업로드, 회수/승격 중 처리 차단과 이미 발급된 PUT의 잔여 수명·정리를 확인한다.
 4. 실제 Windows 호환 앱에서 로그인·파일 업로드·상태·refresh·회수 후 재연결을 확인한다.

@@ -1,5 +1,5 @@
 /** Cookie verification is optimistic; DB authority is checked in the DAL. */
-export const SESSION_COOKIE = "llvy_session";
+export const SESSION_COOKIE = "replay_session";
 export const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 30;
 export type SessionRole = "viewer" | "uploader" | "admin" | "owner";
 export type Actor = {
@@ -65,8 +65,8 @@ function signingKey() {
       {
         name: "HKDF",
         hash: "SHA-256",
-        salt: encoder.encode("llvy-session-hkdf-v5"),
-        info: encoder.encode("llvy-session-hmac"),
+        salt: encoder.encode("replay-session-hkdf-v5"),
+        info: encoder.encode("replay-session-hmac"),
       },
       ikm,
       { name: "HMAC", hash: "SHA-256", length: 256 },

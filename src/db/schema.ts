@@ -1,5 +1,4 @@
 import { relations, sql } from "drizzle-orm";
-import type { TournamentReplayContext } from "@/lib/tournament-replay-input";
 import {
   bigint,
   boolean,
@@ -17,137 +16,6 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
-
-// Circular current-roster/captain foreign keys and deferred cardinality checks
-// are installed by the tournament migration after these tables are created.
-export const tournaments = pgTable(
-  "tournaments",
-  {
-    id: uuid("id").defaultRandom().primaryKey(),
-    name: text("name").notNull(),
-    startsOn: date("starts_on").notNull(),
-    endsOn: date("ends_on"),
-    status: text("status").notNull().default("preparing"),
-    archivedAt: timestamp("archived_at", { withTimezone: true }),
-    createdAt: timestamp("created_at", { withTimezone: true })
-      .defaultNow()
-      .notNull(),
-    updatedAt: timestamp("updated_at", { withTimezone: true })
-      .defaultNow()
-      .notNull(),
-  },
-  (t) => [
-    check(
-      "tournaments_name_check",
-      sql`char_length(${t.name}) between 1 and 100 and btrim(${t.name}) <> ''`,
-    ),
-    check(
-      "tournaments_dates_check",
-      sql`${t.endsOn} is null or ${t.endsOn} >= ${t.startsOn}`,
-    ),
-    check(
-      "tournaments_status_check",
-      sql`${t.status} in ('preparing', 'ongoing', 'completed', 'cancelled')`,
-    ),
-    index("tournaments_list_idx").on(
-      t.archivedAt,
-      t.startsOn.desc(),
-      t.id.desc(),
-    ),
-  ],
-);
-
-export const tournamentTeams = pgTable(
-  "tournament_teams",
-  {
-    id: uuid("id").defaultRandom().primaryKey(),
-    tournamentId: uuid("tournament_id")
-      .notNull()
-      .references(() => tournaments.id, { onDelete: "restrict" }),
-    name: text("name").notNull(),
-    currentRosterId: uuid("current_roster_id").notNull(),
-    revision: integer("revision").notNull().default(1),
-    archivedAt: timestamp("archived_at", { withTimezone: true }),
-    createdAt: timestamp("created_at", { withTimezone: true })
-      .defaultNow()
-      .notNull(),
-  },
-  (t) => [
-    unique("tournament_teams_id_tournament_key").on(t.id, t.tournamentId),
-    check(
-      "tournament_teams_name_check",
-      sql`char_length(${t.name}) between 1 and 100 and btrim(${t.name}) <> ''`,
-    ),
-    check("tournament_teams_revision_check", sql`${t.revision} > 0`),
-    index("tournament_teams_list_idx").on(
-      t.tournamentId,
-      t.archivedAt,
-      t.createdAt,
-      t.id,
-    ),
-  ],
-);
-
-export const tournamentTeamRosters = pgTable(
-  "tournament_team_rosters",
-  {
-    id: uuid("id").defaultRandom().primaryKey(),
-    teamId: uuid("team_id")
-      .notNull()
-      .references(() => tournamentTeams.id, { onDelete: "restrict" }),
-    version: integer("version").notNull(),
-    captainPosition: text("captain_position").notNull(),
-    createdAt: timestamp("created_at", { withTimezone: true })
-      .defaultNow()
-      .notNull(),
-  },
-  (t) => [
-    unique("tournament_rosters_team_version_key").on(t.teamId, t.version),
-    unique("tournament_rosters_id_team_key").on(t.id, t.teamId),
-    check("tournament_rosters_version_check", sql`${t.version} > 0`),
-    check(
-      "tournament_rosters_captain_check",
-      sql`${t.captainPosition} in ('TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY')`,
-    ),
-  ],
-);
-
-export const tournamentTeamMembers = pgTable(
-  "tournament_team_members",
-  {
-    id: uuid("id").defaultRandom().primaryKey(),
-    rosterId: uuid("roster_id")
-      .notNull()
-      .references(() => tournamentTeamRosters.id, { onDelete: "restrict" }),
-    position: text("position").notNull(),
-    memberId: uuid("member_id").references(() => members.id, {
-      onDelete: "set null",
-    }),
-    memberIdSnapshot: uuid("member_id_snapshot").notNull(),
-    memberNameSnapshot: text("member_name_snapshot").notNull(),
-    comment: text("comment"),
-  },
-  (t) => [
-    unique("tournament_members_roster_position_key").on(t.rosterId, t.position),
-    unique("tournament_members_roster_member_key").on(
-      t.rosterId,
-      t.memberIdSnapshot,
-    ),
-    check(
-      "tournament_members_position_check",
-      sql`${t.position} in ('TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY')`,
-    ),
-    check(
-      "tournament_members_identity_check",
-      sql`${t.memberId} is null or ${t.memberId} = ${t.memberIdSnapshot}`,
-    ),
-    check(
-      "tournament_members_comment_check",
-      sql`${t.comment} is null or char_length(${t.comment}) <= 100`,
-    ),
-    index("tournament_members_member_idx").on(t.memberId),
-  ],
-);
 
 export const cachePolicy = pgTable("cache_policy", {
   id: text("id").primaryKey(),
@@ -172,7 +40,7 @@ export const members = pgTable(
     id: uuid("id").defaultRandom().primaryKey(),
     name: text("name").notNull(),
     normalizedName: text("normalized_name")
-      .generatedAlwaysAs(sql`llvy_normalize_search_v1(name)`)
+      .generatedAlwaysAs(sql`replay_normalize_search_v1(name)`)
       .notNull(),
     birthYear: integer("birth_year"),
     createdAt: timestamp("created_at", { withTimezone: true })
@@ -256,10 +124,10 @@ export const riotAccounts = pgTable(
     gameName: text("game_name").notNull(),
     tagLine: text("tag_line").notNull(),
     normalizedGameName: text("normalized_game_name")
-      .generatedAlwaysAs(sql`llvy_normalize_search_v1(game_name)`)
+      .generatedAlwaysAs(sql`replay_normalize_search_v1(game_name)`)
       .notNull(),
     normalizedTagLine: text("normalized_tag_line")
-      .generatedAlwaysAs(sql`llvy_normalize_search_v1(tag_line)`)
+      .generatedAlwaysAs(sql`replay_normalize_search_v1(tag_line)`)
       .notNull(),
     nameObservedAt: timestamp("name_observed_at", { withTimezone: true }),
     puuid: text("puuid"),
@@ -362,138 +230,9 @@ export const gameParticipants = pgTable(
   ],
 );
 
-export const tournamentGames = pgTable(
-  "tournament_games",
-  {
-    id: uuid("id").defaultRandom().primaryKey(),
-    tournamentId: uuid("tournament_id")
-      .notNull()
-      .references(() => tournaments.id, { onDelete: "restrict" }),
-    kind: text("kind").notNull(),
-    fileHash: text("file_hash").notNull().unique(),
-    blobUrl: text("blob_url").notNull(),
-    originalFilename: text("original_filename"),
-    originalPlayedAt: date("original_played_at").notNull(),
-    originalPlayedAtSource: text("original_played_at_source").notNull(),
-    playedAt: date("played_at").notNull(),
-    submittedBy: uuid("submitted_by")
-      .notNull()
-      .references(() => authAccounts.id, { onDelete: "restrict" }),
-    uploadedAt: timestamp("uploaded_at", { withTimezone: true })
-      .defaultNow()
-      .notNull(),
-    durationMs: integer("duration_ms"),
-    gameVersion: text("game_version"),
-    winningTeam: integer("winning_team"),
-    reviewState: text("review_state").notNull(),
-    revision: integer("revision").notNull().default(1),
-    excludedAt: timestamp("excluded_at", { withTimezone: true }),
-    blueKind: text("blue_kind").notNull(),
-    blueTeamId: uuid("blue_team_id"),
-    blueRosterId: uuid("blue_roster_id"),
-    blueName: text("blue_name").notNull(),
-    redKind: text("red_kind").notNull(),
-    redTeamId: uuid("red_team_id"),
-    redRosterId: uuid("red_roster_id"),
-    redName: text("red_name").notNull(),
-  },
-  (t) => [
-    check(
-      "tournament_games_kind_check",
-      sql`${t.kind} in ('official','scrim')`,
-    ),
-    check(
-      "tournament_games_state_check",
-      sql`${t.reviewState} in ('pending_review','confirmed') and (${t.kind} <> 'scrim' or ${t.reviewState} = 'confirmed')`,
-    ),
-    check(
-      "tournament_games_sides_check",
-      sql`
-    ((${t.blueKind} = 'registered' and ${t.blueTeamId} is not null and ${t.blueRosterId} is not null) or (${t.blueKind} = 'scrim_opponent' and ${t.blueTeamId} is null and ${t.blueRosterId} is null)) and
-    ((${t.redKind} = 'registered' and ${t.redTeamId} is not null and ${t.redRosterId} is not null) or (${t.redKind} = 'scrim_opponent' and ${t.redTeamId} is null and ${t.redRosterId} is null)) and
-    (${t.blueKind} = 'registered' or ${t.redKind} = 'registered') and
-    (${t.blueTeamId} is null or ${t.redTeamId} is null or ${t.blueTeamId} <> ${t.redTeamId}) and
-    (${t.kind} <> 'official' or (${t.blueKind} = 'registered' and ${t.redKind} = 'registered'))`,
-    ),
-    index("tournament_games_list_idx").on(
-      t.tournamentId,
-      t.kind,
-      t.reviewState,
-      t.excludedAt,
-      t.playedAt.desc(),
-      t.uploadedAt.desc(),
-      t.id.desc(),
-    ),
-    index("tournament_games_submitter_idx").on(t.submittedBy, t.reviewState),
-    index("tournament_games_blue_idx").on(t.blueTeamId),
-    index("tournament_games_red_idx").on(t.redTeamId),
-  ],
-);
-
-export const tournamentGameParticipants = pgTable(
-  "tournament_game_participants",
-  {
-    id: uuid("id").defaultRandom().primaryKey(),
-    gameId: uuid("game_id")
-      .notNull()
-      .references(() => tournamentGames.id, { onDelete: "restrict" }),
-    riotAccountId: uuid("riot_account_id")
-      .notNull()
-      .references(() => riotAccounts.id, { onDelete: "restrict" }),
-    team: integer("team").notNull(),
-    rosterMemberId: uuid("roster_member_id").references(
-      () => tournamentTeamMembers.id,
-      { onDelete: "restrict" },
-    ),
-    memberIdSnapshot: uuid("member_id_snapshot"),
-    memberNameSnapshot: text("member_name_snapshot"),
-    accountNameSnapshot: text("account_name_snapshot").notNull(),
-    ingestedIdentity: jsonb("ingested_identity").$type<{
-      memberId: string | null;
-      memberName: string | null;
-    }>(),
-    position: text("position"),
-    champion: text("champion"),
-    win: boolean("win"),
-    kills: integer("kills"),
-    deaths: integer("deaths"),
-    assists: integer("assists"),
-    goldEarned: integer("gold_earned"),
-    rawStats: jsonb("raw_stats"),
-  },
-  (t) => [
-    unique("tournament_participants_account_key").on(t.gameId, t.riotAccountId),
-    check("tournament_participants_side_check", sql`${t.team} in (100,200)`),
-    index("tournament_participants_account_idx").on(t.riotAccountId),
-  ],
-);
-
-export const replayRegistry = pgTable(
-  "replay_registry",
-  {
-    fileHash: text("file_hash").primaryKey(),
-    inhouseGameId: uuid("inhouse_game_id")
-      .unique()
-      .references(() => games.id, { onDelete: "cascade" }),
-    tournamentGameId: uuid("tournament_game_id")
-      .unique()
-      .references(() => tournamentGames.id, { onDelete: "restrict" }),
-    createdAt: timestamp("created_at", { withTimezone: true })
-      .defaultNow()
-      .notNull(),
-  },
-  (t) => [
-    check(
-      "replay_registry_owner_check",
-      sql`num_nonnulls(${t.inhouseGameId}, ${t.tournamentGameId}) = 1`,
-    ),
-  ],
-);
-
 export const replayStoragePolicy = pgTable("replay_storage_policy", {
   id: text("id").primaryKey(),
   paused: boolean("paused").notNull().default(false),
-  tournamentEnabled: boolean("tournament_enabled").notNull().default(false),
 });
 
 /**
@@ -526,12 +265,6 @@ export const pendingUploads = pgTable(
     pathname: text("pathname").notNull(),
     state: text("state").notNull().default("pending"),
     blobUrl: text("blob_url"),
-    tournamentContext:
-      jsonb("tournament_context").$type<TournamentReplayContext>(),
-    tournamentResult: jsonb("tournament_result").$type<{
-      gameId: string;
-      duplicate: boolean;
-    }>(),
     cleanupClaimedAt: timestamp("cleanup_claimed_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
@@ -753,7 +486,7 @@ export const desktopSessions = pgTable(
     uploaderGrantId: uuid("uploader_grant_id"),
     mode: text("mode").notNull(),
     scopes: text("scopes").notNull(),
-    name: text("name").notNull().default("LLVY Windows 업로더"),
+    name: text("name").notNull().default("Windows 업로더"),
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
     revokedAt: timestamp("revoked_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true })

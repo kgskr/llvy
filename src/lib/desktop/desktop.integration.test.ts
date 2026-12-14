@@ -41,7 +41,6 @@ const mocks = vi.hoisted(() => ({
 vi.mock("next/headers", () => ({
   cookies: async () => ({ get: () => ({ value: mocks.token }) }),
 }));
-import { tournamentFixture, submitTournamentFixture } from "@/test/tournaments";
 import { CLIENT_ID, pkce, validateStart, validateUpload } from "./protocol";
 import {
   BudgetExceeded,
@@ -534,35 +533,6 @@ describe("reservations, finalizers and uncertain responses", () => {
     });
     expect(await db.select().from(games)).toHaveLength(1);
   });
-  it("returns a terminal failed result without a game link when the replay belongs to a tournament", async () => {
-    const owner = await createTestSession("owner");
-    mocks.token = owner.token;
-    const fixture = await tournamentFixture();
-    await submitTournamentFixture(owner, fixture.context, bytes);
-    const { actor } = await setup();
-    mocks.fetch.mockImplementation(
-      (_url: unknown, options: { method: string }) =>
-        Promise.resolve(
-          new Response(options.method === "GET" ? bytes.slice() : null),
-        ),
-    );
-    const binding = await reserveUpload(
-      actor,
-      metadata,
-      "tournament-conflict-key",
-    );
-    const result = await processUpload(actor, binding.uploadId, binding.nonce);
-    expect(result).toMatchObject({
-      state: "failed",
-      errorCode: "replay_context_conflict",
-    });
-    expect(result).not.toHaveProperty("gameId");
-    expect(result).not.toHaveProperty("gamePath");
-    mocks.fetch.mockClear();
-    expect(await uploadStatus(actor, binding.uploadId)).toEqual(result);
-    expect(mocks.fetch).not.toHaveBeenCalled();
-    expect(await db.select().from(games)).toHaveLength(0);
-  });
   it("returns the policy retry delay without accepting a desktop reservation or debiting its budget", async () => {
     const { actor } = await setup();
     const budgetBefore = await db
@@ -860,7 +830,7 @@ describe("HTTP boundary", () => {
   it("never accepts cookies as desktop authentication and returns stable private errors", async () => {
     const response = await sessionRoute(
       new Request("https://example.invalid/api/desktop/v1/session", {
-        headers: { cookie: "llvy_session=anything" },
+        headers: { cookie: "replay_session=anything" },
       }),
     );
     expect(response.status).toBe(401);

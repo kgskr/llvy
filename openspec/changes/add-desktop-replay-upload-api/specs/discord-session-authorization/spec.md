@@ -2,7 +2,7 @@
 
 ### Requirement: Sessions are server-stored independently revocable and bounded
 
-For browser sessions, the system SHALL issue a new v5 signed cookie containing only a cryptographically random session reference and lifecycle metadata. The reference SHALL contain at least 256 bits of randomness and only its hash SHALL be persisted. The cookie SHALL be HttpOnly, Secure in production, SameSite=Lax and Path=/. The database session SHALL identify the login account and authenticated guild, have a maximum absolute lifetime of 30 days and support revocation. Cookies SHALL NOT contain Discord tokens, profile data or authoritative role claims. Legacy v4 and older sessions SHALL be rejected. AUTH_SECRET rotation SHALL invalidate all existing cookies. User OAuth token expiry or Discord app disconnection alone SHALL NOT invalidate an already issued LLVY session.
+For browser sessions, the system SHALL issue a new v5 signed cookie containing only a cryptographically random session reference and lifecycle metadata. The reference SHALL contain at least 256 bits of randomness and only its hash SHALL be persisted. The cookie SHALL be HttpOnly, Secure in production, SameSite=Lax and Path=/. The database session SHALL identify the login account and authenticated guild, have a maximum absolute lifetime of 30 days and support revocation. Cookies SHALL NOT contain Discord tokens, profile data or authoritative role claims. Legacy v4 and older sessions SHALL be rejected. AUTH_SECRET rotation SHALL invalidate all existing cookies. User OAuth token expiry or Discord app disconnection alone SHALL NOT invalidate an already issued application session.
 
 The session store SHALL distinguish browser and desktop kinds, default existing rows to browser and keep browser cookie acceptance limited to that kind. Desktop sessions SHALL follow desktop-device-authorization, share the same login account and guild, and be independently revocable with a maximum absolute lifetime of thirty days. Device tokens SHALL not be converted into browser cookies.
 
@@ -23,11 +23,11 @@ The session store SHALL distinguish browser and desktop kinds, default existing 
 
 ### Requirement: Membership lookup results have version protection without user tokens
 
-Session storage SHALL NOT contain Discord user access/refresh tokens, provider token ciphertext, provider-expiry fields or provider refresh leases. Hashes and lifecycle fields for LLVY-issued desktop credentials SHALL remain distinct from provider credentials and SHALL NOT introduce Discord token persistence or provider refresh. Login, administrator grant and scheduled membership reconciliation SHALL use the configured server bot token and stable verified/persisted Discord account ID independently of individual sessions. Membership results SHALL be stored per account and configured guild with version protection so an obsolete result cannot overwrite a newer account admission/denial decision. Result storage SHALL NOT reactivate revoked sessions or grants. External calls SHALL NOT hold database row locks through network waits.
+Session storage SHALL NOT contain Discord user access/refresh tokens, provider token ciphertext, provider-expiry fields or provider refresh leases. Hashes and lifecycle fields for application-issued desktop credentials SHALL remain distinct from provider credentials and SHALL NOT introduce Discord token persistence or provider refresh. Login, administrator grant and scheduled membership reconciliation SHALL use the configured server bot token and stable verified/persisted Discord account ID independently of individual sessions. Membership results SHALL be stored per account and configured guild with version protection so an obsolete result cannot overwrite a newer account admission/denial decision. Result storage SHALL NOT reactivate revoked sessions or grants. External calls SHALL NOT hold database row locks through network waits.
 
 #### Scenario: Scheduled check has no user token or session
 
-- **WHEN** daily reconciliation checks a registered active account whose user token was discarded and which has no active LLVY session
+- **WHEN** daily reconciliation checks a registered active account whose user token was discarded and which has no active application session
 - **THEN** the bot SHALL perform membership lookup without user-token refresh or target re-login
 
 #### Scenario: Obsolete response arrives
@@ -38,7 +38,7 @@ Session storage SHALL NOT contain Discord user access/refresh tokens, provider t
 #### Scenario: Bot token is rotated
 
 - **WHEN** serving instances receive a valid replacement DISCORD_BOT_TOKEN
-- **THEN** later permitted membership requests SHALL use it without replacing otherwise valid LLVY session cookies or bypassing shared rate-limit waits
+- **THEN** later permitted membership requests SHALL use it without replacing otherwise valid application session cookies or bypassing shared rate-limit waits
 
 ### Requirement: Confirmed departure revokes account sessions and grants atomically
 

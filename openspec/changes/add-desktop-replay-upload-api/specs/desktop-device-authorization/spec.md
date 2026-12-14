@@ -2,11 +2,11 @@
 
 ### Requirement: Desktop connection delegates existing browser identity with explicit approval
 
-The system SHALL expose a desktop connection page using the existing LLVY browser login and Discord callback. A valid browser session SHALL be sufficient to review the request without another Discord exchange. The page SHALL display the account, application, restricted upload scope and transient/persistent mode with its lifetime and require an explicit, same-origin CSRF-protected approval POST. The mode SHALL be bound to the connection request and SHALL NOT change during code exchange. Current uploader/admin/owner authority SHALL be required both at approval and token exchange. GET requests and viewer sessions SHALL NOT authorize a device.
+The system SHALL expose a desktop connection page using the existing application browser login and Discord callback. A valid browser session SHALL be sufficient to review the request without another Discord exchange. The page SHALL display the account, application, restricted upload scope and transient/persistent mode with its lifetime and require an explicit, same-origin CSRF-protected approval POST. The mode SHALL be bound to the connection request and SHALL NOT change during code exchange. Current uploader/admin/owner authority SHALL be required both at approval and token exchange. GET requests and viewer sessions SHALL NOT authorize a device.
 
 #### Scenario: Existing authenticated browser
 
-- **WHEN** an admin opens an unexpired desktop connection request while already logged into LLVY
+- **WHEN** an admin opens an unexpired desktop connection request while already logged into application
 - **THEN** the browser displays the approval page and creates no device until the user approves
 
 #### Scenario: Login is required

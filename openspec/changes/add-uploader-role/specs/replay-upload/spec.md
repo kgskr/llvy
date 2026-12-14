@@ -2,7 +2,7 @@
 
 ### Requirement: Current administrator authority controls uploads
 
-The system SHALL require current uploader, admin or owner authority before reserving uploads, issuing transfer authority or processing replays. Existing web endpoints SHALL continue to require the existing Discord browser login session. New desktop endpoints SHALL accept only an active, upload-scoped LLVY desktop session delegated through that browser identity. Each endpoint SHALL enforce this independently of UI controls; desktop credentials SHALL not become general web credentials.
+The system SHALL require current uploader, admin or owner authority before reserving uploads, issuing transfer authority or processing replays. Existing web endpoints SHALL continue to require the existing Discord browser login session. New desktop endpoints SHALL accept only an active, upload-scoped application desktop session delegated through that browser identity. Each endpoint SHALL enforce this independently of UI controls; desktop credentials SHALL not become general web credentials.
 
 #### Scenario: Unauthorized upload request
 

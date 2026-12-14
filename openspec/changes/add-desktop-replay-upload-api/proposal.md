@@ -1,6 +1,6 @@
 ## Why
 
-Windows 업로더가 기존 웹 업로드를 보존하면서 LLVY 권한으로 파일을 등록하려면 별도 기기 인증과 버전 API가 필요하다. 기존 혼합 계획에서 서버 책임을 이 변경으로 분리한다.
+Windows 업로더가 기존 웹 업로드를 보존하면서 서비스 권한으로 파일을 등록하려면 별도 기기 인증과 버전 API가 필요하다. 기존 혼합 계획에서 서버 책임을 이 변경으로 분리한다.
 
 ## What Changes
 
@@ -12,7 +12,7 @@ Windows 업로더가 기존 웹 업로드를 보존하면서 LLVY 권한으로 �
 - 기존 웹 URL·쿠키·DTO·계정 한도와 권한 잠금을 유지한다. `DESKTOP_UPLOADER_ENABLED` 기본 false로 독립 활성화하며 Worker 연결은 요구하지 않는다.
 - 공유 한도 소진 응답의 대기 시간을 거부한 카운터의 실제 초기화 시각으로 계산한다.
 - 전체 기기 회수용 운영 CLI를 제공하고 기본 dry-run, 명시적 대상 DB 확인 및 모든 serving 배포 차단·발급 drain 확인을 실행 조건으로 둔다.
-- 앱 구현·Windows 빌드·exe 릴리스는 `llvy-uploader`의 별도 변경이 담당한다.
+- 앱 구현·Windows 빌드·exe 릴리스는 `uploader`의 별도 변경이 담당한다.
 
 ## Capabilities
 
@@ -30,4 +30,4 @@ Windows 업로더가 기존 웹 업로드를 보존하면서 LLVY 권한으로 �
 
 ## Impact
 
-LLVY의 인증 저장소·Route Handlers·승인 화면·DB 마이그레이션·공유 업로드 서비스·서버 검증에 영향을 주는 활성 구현 계획이다. 서버 코드를 로컬 구현하고 검증했으며 운영 배포와 실제 외부 연동은 남아 있다. [분리 안내](../../../docs/desktop-uploader.md)와 [앱 계획](../../../../llvy-uploader/openspec/changes/add-go-windows-replay-uploader/proposal.md)을 함께 읽는다.
+서비스의 인증 저장소·Route Handlers·승인 화면·DB 마이그레이션·공유 업로드 서비스·서버 검증에 영향을 주는 활성 구현 계획이다. 서버 코드를 로컬 구현하고 검증했으며 운영 배포와 실제 외부 연동은 남아 있다. [분리 안내](../../../docs/desktop-uploader.md)와 앱 계획의 `openspec/changes/add-go-windows-replay-uploader/proposal.md`을 함께 읽는다.

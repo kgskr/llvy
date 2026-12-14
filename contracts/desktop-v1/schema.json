@@ -1,12 +1,12 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "LLVY desktop-v1 candidate wire contracts",
+  "title": "Replay desktop-v1 candidate wire contracts",
   "$defs": {
     "startRequest": {
       "type": "object",
       "properties": {
         "clientId": {
-          "const": "llvy-windows-uploader"
+          "const": "replay-windows-uploader"
         },
         "redirectUri": {
           "type": "string",
@@ -60,7 +60,7 @@
       "type": "object",
       "properties": {
         "clientId": {
-          "const": "llvy-windows-uploader"
+          "const": "replay-windows-uploader"
         },
         "code": {
           "type": "string"

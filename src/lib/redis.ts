@@ -46,7 +46,7 @@ function configuration() {
     .update(identity)
     .digest("hex")
     .slice(0, 16);
-  const prefix = process.env.REDIS_KEY_PREFIX?.trim() || "llvy";
+  const prefix = process.env.REDIS_KEY_PREFIX?.trim() || "replay";
   const environment =
     process.env.VERCEL_ENV || process.env.NODE_ENV || "development";
   return {

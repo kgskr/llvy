@@ -2,7 +2,7 @@
 
 [프로젝트 README](README.md) · [자체 코드 라이선스](LICENSE)
 
-LLVY의 PolyForm Noncommercial 라이선스는 프로젝트 기여자가 권리를 보유한 자체 코드와
+서비스의 PolyForm Noncommercial 라이선스는 프로젝트 기여자가 권리를 보유한 자체 코드와
 문서에만 적용됩니다. 아래 자료의 기존 라이선스·권리·이용 조건을 대체하거나 제한하지 않으며,
 제3자의 자료에 대한 추가 권한을 부여하지 않습니다.
 
@@ -21,7 +21,7 @@ Riot 자료를 이용하거나 이 코드를 바탕으로 서비스를 운영하
 제품 등록·심사 등 필요한 절차를 별도로 확인해야 합니다. 이 저장소의 라이선스나 고지는
 Riot의 승인·등록·사용 허락을 대신하지 않습니다.
 
-LLVY isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or
+This service isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or
 anyone officially involved in producing or managing Riot Games properties. Riot Games, and all
 associated properties are trademarks or registered trademarks of Riot Games, Inc.
 
@@ -34,15 +34,6 @@ Discord의 상표와 브랜드 자료는 Discord Inc.의 자산이며 자체 코
 - [공식 브랜드 자료와 이용 지침](https://discord.com/branding)
 - [사용한 흰색 심볼 SVG](https://cdn.prod.website-files.com/6257adef93867e50d84d30e2/66e3d7f4ef6498ac018f2c55_Symbol.svg)
 - [로그인 버튼 디자인의 참고 가이드](https://docs.discord.com/developers/discord-social-sdk/design-guidelines/branding-guidelines)
-
-## 모임원이 제공한 배너
-
-`src/assets/lolive-young.jpeg`는 모임원이 AI로 생성하여 LLVY에서 사용하도록 제공한
-이미지입니다. 이 이미지에 대한 제3자의 수정·재배포 허락은 확인되지 않았으므로 자체 코드
-라이선스에서 제외합니다. 이 저장소는 이미지에 대한 별도의 이용 권한을 부여하지 않습니다.
-다른 프로젝트나 배포본에서 사용하려면 제공자에게 필요한 허락의 범위를 확인하거나,
-사용할 권리가 있는 이미지로 교체하세요. 이미지에 포함된 Riot 관련 요소에는 Riot의 권리가
-별도로 적용됩니다.
 
 ## Unicode 데이터
 

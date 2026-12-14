@@ -297,8 +297,11 @@ describe("read model authorization and page privacy", () => {
       expect(game.includes('data-management="comment"')).toBe(privileged);
       expect(game.includes('data-management="exclude"')).toBe(privileged);
       expect(layout).toMatch(
-        /<a(?=[^>]*class="nav-brand")(?=[^>]*href="\/")[^>]*>/,
+        /<a(?=[^>]*class="nav-home")(?=[^>]*href="\/")[^>]*>/,
       );
+      expect(layout).toContain("전적 검색");
+      expect(layout).not.toMatch(/대회|스크림|tournaments/);
+      expect(layout).not.toContain("<img");
       expect(layout).toContain('href="/members"');
       expect(layout.includes("업로더")).toBe(role === "uploader");
       expect(layout).not.toContain('href="/admin/audit"');

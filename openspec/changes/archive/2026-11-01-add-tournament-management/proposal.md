@@ -24,8 +24,8 @@
 
 ## Impact
 
-- LLVY의 DB 스키마·migration, 대회 서비스/Server Actions, `/tournaments`와 하위 화면, 권한·감사·캐시 및 모임원 삭제 처리에 영향을 준다.
-- 후속 [대회·스크림 리플레이 계획](../../add-tournament-replay-management/proposal.md)의 선행 변경이다. 리플레이 저장·업로드와 스크림 대항팀은 후속 변경이 소유한다.
+- 서비스의 DB 스키마·migration, 대회 서비스/Server Actions, `/tournaments`와 하위 화면, 권한·감사·캐시 및 모임원 삭제 처리에 영향을 준다.
+- 후속 [대회·스크림 리플레이 계획](../../../withdrawn/add-tournament-replay-management/proposal.md)의 선행 변경이다. 리플레이 저장·업로드와 스크림 대항팀은 후속 변경이 소유한다.
 - 기존 `add-uploader-role`의 현재 역할 구현을 사용한다. 일반 사용자와 업로더에게 팀 등록/수정 권한을 추가하지 않는다.
-- 계획 단계에는 OpenSpec 색인만 갱신한다. 구현 단계에는 README와 구조·개발·관련 사용자 안내를 실제 상태에 맞춰 갱신한다. LLVY 내부 기능으로서 부가 저장소에 동일 계획을 복제하지 않는다.
+- 계획 단계에는 OpenSpec 색인만 갱신한다. 구현 단계에는 README와 구조·개발·관련 사용자 안내를 실제 상태에 맞춰 갱신한다. 서비스 내부 기능으로서 부가 저장소에 동일 계획을 복제하지 않는다.
 - 상태: 계획 작성 완료, 구현·DB migration·브라우저 검증 미수행. 구현 작업은 전부 미완료로 유지하며 아카이브하지 않는다.

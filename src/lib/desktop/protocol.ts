@@ -3,7 +3,7 @@ import { getAuthorityConfig, isReference } from "@/lib/auth";
 import { MAX_UPLOAD_BYTES } from "@/lib/limits";
 import { isStorageText } from "@/lib/storage-text";
 
-export const CLIENT_ID = "llvy-windows-uploader";
+export const CLIENT_ID = "replay-windows-uploader";
 export const PROTOCOL = "desktop-v1";
 export const SCOPES = "replay:upload replay:status";
 export const ACCESS_MS = 15 * 60_000;
@@ -24,7 +24,7 @@ export function requireDesktop() {
 }
 export function secretHash(domain: string, value: string) {
   return createHmac("sha256", getAuthorityConfig().secret)
-    .update("llvy-desktop-v1\0" + domain + "\0" + value)
+    .update("replay-desktop-v1\0" + domain + "\0" + value)
     .digest("hex");
 }
 export function token(kind: "access" | "refresh" | "code") {
@@ -120,6 +120,6 @@ export function fingerprint(input: UploadInput) {
 }
 export function reservationNonce(deviceId: string, uploadId: string) {
   return createHmac("sha256", getAuthorityConfig().secret)
-    .update("llvy-desktop-nonce-v1\0" + deviceId + "\0" + uploadId)
+    .update("replay-desktop-nonce-v1\0" + deviceId + "\0" + uploadId)
     .digest("base64url");
 }

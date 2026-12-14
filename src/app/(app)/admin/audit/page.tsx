@@ -28,19 +28,6 @@ const ACTION_LABELS: Record<string, string> = {
   "game.comment_updated": "게임 코멘트 수정",
   "replay.reserved": "리플레이 업로드 예약",
   "replay.processed": "리플레이 처리",
-  "tournament.game_confirm": "대회 경기 확정",
-  "tournament.game_reopen": "대회 경기 재검토",
-  "tournament.game_correct": "대회 경기 정정",
-  "tournament.game_exclude": "대회 경기 제외",
-  "tournament.game_restore": "대회 경기 복원",
-  "tournament.created": "대회 생성",
-  "tournament.updated": "대회 수정",
-  "tournament.archived": "대회 보관",
-  "tournament.restored": "대회 복원",
-  "tournament.team_created": "대회 팀 등록",
-  "tournament.team_updated": "대회 팀 명단 교체",
-  "tournament.team_archived": "대회 팀 보관",
-  "tournament.team_restored": "대회 팀 복원",
 };
 const ROLE_LABELS: Record<string, string> = {
   viewer: "일반 사용자",
@@ -61,9 +48,6 @@ const TARGET_LABELS: Record<string, string> = {
   upload: "업로드",
   session: "로그인 세션",
   login_account: "로그인 계정",
-  tournament: "대회",
-  tournament_team: "대회 팀",
-  tournament_game: "대회 경기",
 };
 const CHANGE_LABELS: Record<string, string> = {
   name: "이름",
@@ -83,24 +67,6 @@ const CHANGE_LABELS: Record<string, string> = {
   channel: "업로드 채널",
   deviceSessionId: "기기 세션 ID",
   comment: "코멘트",
-  gameDomain: "경기 영역",
-  tournamentId: "대회",
-  teamId: "대회 팀",
-  rosterId: "명단 버전",
-  captainPosition: "팀장 포지션",
-  startsOn: "시작일",
-  endsOn: "종료일",
-  status: "진행 상태",
-  archivedAt: "보관 시각",
-  reviewState: "검토 상태",
-  revision: "수정 버전",
-  kind: "경기 유형",
-  blueKind: "블루 유형",
-  blueTeamId: "블루 팀",
-  blueRosterId: "블루 명단",
-  redKind: "레드 유형",
-  redTeamId: "레드 팀",
-  redRosterId: "레드 명단",
 };
 
 function changeValue(value: unknown): string {
@@ -270,10 +236,7 @@ export default async function AuditPage({
                       {typeof changesRecord(log.after).gameId === "string" ? (
                         log.gameExists ? (
                           <Link
-                            href={
-                              log.gamePath ??
-                              `/games/${String(changesRecord(log.after).gameId)}`
-                            }
+                            href={`/games/${String(changesRecord(log.after).gameId)}`}
                           >
                             게임 보기
                           </Link>

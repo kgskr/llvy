@@ -14,12 +14,12 @@ beforeEach(() => {
   vi.stubEnv("DISCORD_OWNER_USER_ID", "111111111111111111");
   vi.stubEnv(
     "DISCORD_REDIRECT_URI",
-    "https://llvy.example/api/auth/discord/callback",
+    "https://replay.example/api/auth/discord/callback",
   );
   mocks.headers.mockResolvedValue(
     new Headers({
-      origin: "https://www.llvy.example",
-      host: "www.llvy.example",
+      origin: "https://www.replay.example",
+      host: "www.replay.example",
     }),
   );
 });
@@ -38,21 +38,21 @@ it.each(["connect:request-id", "devices"])(
 );
 
 it.each([
-  { host: "www.llvy.example" },
-  { origin: "https://www.llvy.example" },
-  { origin: "null", host: "www.llvy.example" },
-  { origin: "https://evil.example", host: "www.llvy.example" },
-  { origin: "https://llvy.example", host: "www.llvy.example" },
-  { origin: "https://www.llvy.example:8443", host: "www.llvy.example" },
-  { origin: "http://www.llvy.example", host: "www.llvy.example" },
-  { origin: "https://www.llvy.example/path", host: "www.llvy.example" },
-  { origin: "https://user@www.llvy.example", host: "www.llvy.example" },
-  { origin: "https://www.llvy.example?x=1", host: "www.llvy.example" },
-  { origin: "https://www.llvy.example#x", host: "www.llvy.example" },
-  { origin: "not a URL", host: "www.llvy.example" },
+  { host: "www.replay.example" },
+  { origin: "https://www.replay.example" },
+  { origin: "null", host: "www.replay.example" },
+  { origin: "https://evil.example", host: "www.replay.example" },
+  { origin: "https://replay.example", host: "www.replay.example" },
+  { origin: "https://www.replay.example:8443", host: "www.replay.example" },
+  { origin: "http://www.replay.example", host: "www.replay.example" },
+  { origin: "https://www.replay.example/path", host: "www.replay.example" },
+  { origin: "https://user@www.replay.example", host: "www.replay.example" },
+  { origin: "https://www.replay.example?x=1", host: "www.replay.example" },
+  { origin: "https://www.replay.example#x", host: "www.replay.example" },
+  { origin: "not a URL", host: "www.replay.example" },
   {
     origin: "https://evil.example",
-    host: "www.llvy.example",
+    host: "www.replay.example",
     "x-forwarded-host": "evil.example",
   },
 ])("rejects invalid request origin %j", async (input) => {

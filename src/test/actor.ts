@@ -25,6 +25,4 @@ export const ownerUploadFields = {
   actorAdminGrantId: null,
   actorUploaderGrantId: null,
   auditMetadata: null,
-  tournamentContext: null,
-  tournamentResult: null,
 };

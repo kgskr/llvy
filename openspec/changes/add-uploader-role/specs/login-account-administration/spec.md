@@ -2,7 +2,7 @@
 
 ### Requirement: Owner authority derives from the configured Discord user ID
 
-After active account and valid local session/configured-guild checks without a per-request Discord call or membership-evidence expiry, the system SHALL assign owner only when the account's verified Discord user ID exactly matches current DISCORD_OWNER_USER_ID. Otherwise it SHALL assign admin for an active administrator grant, uploader for an active uploader grant and viewer for all other accounts. Owner takes precedence over admin, admin over uploader. Ordinary grant transitions SHALL prevent simultaneous active administrator and uploader grants under the common account lock. Discord guild ownership, Discord roles, submitted roles and game-member data SHALL NOT grant LLVY owner/admin/uploader authority. Owner authority SHALL NOT be assignable or removable through administrator-management actions.
+After active account and valid local session/configured-guild checks without a per-request Discord call or membership-evidence expiry, the system SHALL assign owner only when the account's verified Discord user ID exactly matches current DISCORD_OWNER_USER_ID. Otherwise it SHALL assign admin for an active administrator grant, uploader for an active uploader grant and viewer for all other accounts. Owner takes precedence over admin, admin over uploader. Ordinary grant transitions SHALL prevent simultaneous active administrator and uploader grants under the common account lock. Discord guild ownership, Discord roles, submitted roles and game-member data SHALL NOT grant application owner/admin/uploader authority. Owner authority SHALL NOT be assignable or removable through administrator-management actions.
 
 #### Scenario: Environment-designated owner
 
@@ -12,7 +12,7 @@ After active account and valid local session/configured-guild checks without a p
 #### Scenario: Discord server owner or client role claim
 
 - **WHEN** an eligible non-designated account owns the Discord server, holds a Discord role or submits an owner role claim
-- **THEN** it SHALL receive only its active LLVY administrator/uploader grant or the viewer role
+- **THEN** it SHALL receive only its active application administrator/uploader grant or the viewer role
 
 #### Scenario: Owner environment changes
 
@@ -35,7 +35,7 @@ Only current owner SHALL grant admin to an existing active non-owner viewer or u
 
 #### Scenario: Target has no active login session
 
-- **WHEN** a registered eligible target has been inactive for longer than its LLVY session lifetime and owner requests an admin grant
+- **WHEN** a registered eligible target has been inactive for longer than its application session lifetime and owner requests an admin grant
 - **THEN** fresh bot-member confirmation SHALL allow the grant without asking the target to log in again, and its next eligible login SHALL resolve as admin
 
 #### Scenario: Stale membership or unavailable bot lookup
@@ -84,16 +84,16 @@ Only current owner SHALL revoke admin. Target membership/provider availability S
 
 ### Requirement: Owner and administrators can list accounts for bounded permission management
 
-The system SHALL provide /admin/users and a user-permissions menu to current owner and admin, exclusively for their permitted account-management operations. The list SHALL contain accounts that have completed eligible LLVY login, bounded search/pagination, Discord ID, display information, last login, derived role, active/suspended account status and membership evidence time/status. It SHALL NOT pretend to represent every Discord server member or expose tokens, session credentials or game-member mappings. A historical membership timestamp SHALL NOT be represented as permanent current membership.
+The system SHALL provide /admin/users and a user-permissions menu to current owner and admin, exclusively for their permitted account-management operations. The list SHALL contain accounts that have completed eligible application login, bounded search/pagination, Discord ID, display information, last login, derived role, active/suspended account status and membership evidence time/status. It SHALL NOT pretend to represent every Discord server member or expose tokens, session credentials or game-member mappings. A historical membership timestamp SHALL NOT be represented as permanent current membership.
 
 #### Scenario: Uploader or viewer requests account data
 
 - **WHEN** an uploader/viewer directly invokes the page, account query or related action
 - **THEN** access SHALL be denied without returning account records or running a privileged account query
 
-#### Scenario: Server member has never used LLVY
+#### Scenario: Server member has never used application
 
-- **WHEN** a person belongs to the Discord server but has not completed an eligible LLVY login
+- **WHEN** a person belongs to the Discord server but has not completed an eligible application login
 - **THEN** the person SHALL NOT appear in the registered-account list
 
 #### Scenario: Administrator opens permissions

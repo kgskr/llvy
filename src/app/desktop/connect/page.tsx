@@ -45,7 +45,7 @@ export default async function Connect({
   const action = "connect:" + id;
   return (
     <main className="container">
-      <h1>LLVY 업로더 연결</h1>
+      <h1>업로더 연결</h1>
       <p>
         {actor.name} · {ROLE_LABELS[actor.role]}
       </p>

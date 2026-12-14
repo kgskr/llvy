@@ -476,7 +476,7 @@ describe("authentication audit rollback and logout", () => {
     const target = await createTestSession("admin");
     mocks.token = target.token;
     await expect(logout()).rejects.toThrow("redirect:/login");
-    expect(mocks.deleteCookie).toHaveBeenCalledWith("llvy_session");
+    expect(mocks.deleteCookie).toHaveBeenCalledWith("replay_session");
     expect(await getSession()).toBeNull();
     expect((await db.select().from(auditLogs))[0]).toMatchObject({
       action: "auth.logout",

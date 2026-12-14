@@ -18,7 +18,7 @@ it("upgrades password-era data without linking Discord accounts or losing histor
   const migrationsFolder = fileURLToPath(
     new URL("../../drizzle", import.meta.url),
   );
-  const olderFolder = await mkdtemp(join(tmpdir(), "llvy-discord-upgrade-"));
+  const olderFolder = await mkdtemp(join(tmpdir(), "replay-discord-upgrade-"));
   const client = new PGlite();
   try {
     const db = drizzle(client);

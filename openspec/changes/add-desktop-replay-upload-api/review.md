@@ -1,8 +1,8 @@
 # 서버 계획의 리뷰 이력
 
 이 변경은 2026-10-16에 검토한 혼합 계획의 서버 부분을 2026-10-18에 분리했다.
-[과거 리뷰 원본](../../../../llvy-uploader/docs/history/2026-10-18-monorepo-plan/review.md)과
-[작업 이동표](../../../../llvy-uploader/docs/repository-split.md)를 함께 읽는다.
+과거 리뷰 원본의 `docs/history/2026-10-18-monorepo-plan/review.md`과
+작업 이동표의 `docs/repository-split.md`를 함께 읽는다.
 원본의 경로·작업 수·검증 결과는 당시 상태다. 이번 분리는 새 보안 리뷰나 기능 구현 검증이 아니다.
 현재 인증·API·기존 웹 델타는 이 change의 `specs/`, 앱 명세는 업로더 저장소가 소유한다.
 

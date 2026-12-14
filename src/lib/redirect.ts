@@ -12,7 +12,7 @@ export function sanitizeRedirect(target: string): string {
     return "/";
   }
   try {
-    const base = "https://llvy.invalid";
+    const base = "https://replay.invalid";
     const url = new URL(target, base);
     if (url.origin !== base || url.pathname.startsWith("//")) return "/";
     return `${url.pathname}${url.search}${url.hash}`;

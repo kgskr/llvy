@@ -10,7 +10,6 @@ import { recordUploadFailure } from "@/lib/upload-failure";
 import { isReplaySubmissionUnavailable } from "@/lib/replay-policy";
 import { hashNonce } from "@/lib/pending-upload";
 import { RoflParseError } from "@/lib/rofl/parser";
-import { ReplayContextConflict } from "@/lib/replay-ownership";
 import { lockDevice, type DeviceActor } from "./authority";
 import { limitedBytes, readBoundObject, transferDescriptor } from "./blob";
 import { DesktopError } from "./protocol";
@@ -171,7 +170,6 @@ async function releasePolicyClaim(
       pending.actorDiscordUserId !== actor.discordUserId ||
       pending.actorAdminGrantId !== actor.adminGrantId ||
       pending.actorUploaderGrantId !== (actor.uploaderGrantId ?? null) ||
-      pending.tournamentResult ||
       pending.blobUrl !== `${claimed.storeOrigin}/${claimed.pathname}` ||
       pending.expiresAt.getTime() <= Date.now()
     )
@@ -291,16 +289,6 @@ export async function processUpload(
         503,
         released ? 30 : undefined,
       );
-    }
-    if (error instanceof ReplayContextConflict) {
-      await failClaim(
-        actor,
-        claimed,
-        nonce,
-        "replay_context_conflict",
-        serverSha256,
-      );
-      return uploadStatus(actor, id);
     }
     if (error instanceof RoflParseError) {
       await failClaim(actor, claimed, nonce, "invalid_replay", serverSha256);

@@ -82,22 +82,8 @@
     {
       "idx": 11,
       "version": "7",
-      "when": 1793516383897,
-      "tag": "0011_tournament_management",
-      "breakpoints": true
-    },
-    {
-      "idx": 12,
-      "version": "7",
-      "when": 1793516695804,
-      "tag": "0012_tournament_replays",
-      "breakpoints": true
-    },
-    {
-      "idx": 13,
-      "version": "7",
-      "when": 1793606666482,
-      "tag": "0013_tournament_ingestion_identity",
+      "when": 1797259007656,
+      "tag": "0011_replay_policy",
       "breakpoints": true
     }
   ]

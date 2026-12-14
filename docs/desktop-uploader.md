@@ -1,20 +1,22 @@
-# Windows 업로더와 LLVY 서버
+# Windows 업로더와 웹 서버
 
-상태: 2026-10-23 운영 DB에 `0008`~`0010` migration을 적용하고 호환 서버를 배포했다. 운영 환경은 `DESKTOP_UPLOADER_ENABLED=true`로 활성화했으며, 미설정 시 기본값은 false다. 서버 배포 결과와 남은 실제 Blob/Discord/Windows 검증은 [운영 검증 기록](validation/2026-10-23-uploader-deployment.md)을 따른다.
+새 설치에서는 업로더를 기본값인 비활성 상태로 둡니다. 이전 앱의 클라이언트 ID로는 연결할 수 없습니다. 별도 앱 저장소에서 `internal/desktop/types.go`의 클라이언트 ID를 `replay-windows-uploader`로 맞추고 계약 사본·체크섬과 빌드 설정을 갱신한 후 다시 빌드해야 합니다. 앱 변경과 위키의 `wiki/uploader.md` 연동 안내 갱신은 아직 완료되지 않았습니다.
+
+이전 버전 기록: 2026-10-23 운영 DB에 `0008`~`0010` migration을 적용하고 호환 서버를 배포했다. 운영 환경은 `DESKTOP_UPLOADER_ENABLED=true`로 활성화했으며, 미설정 시 기본값은 false다. 서버 배포 결과와 남은 실제 Blob/Discord/Windows 검증은 [운영 검증 기록](validation/2026-10-23-uploader-deployment.md)을 따른다.
 
 ## 관리 경계
 
 - [서버 계획](../openspec/changes/add-desktop-replay-upload-api/proposal.md): 브라우저 승인, 기기 인증·회수, 업로드 API, DB·감사·공유 한도.
-- [앱 저장소](../../llvy-uploader/README.md): Go·Win32, 파일 탐색, 사용자 범위 자격 증명, 순차 전송·복구, Windows 검사.
+- 앱 저장소의 `README.md`: Go·Win32, 파일 탐색, 사용자 범위 자격 증명, 순차 전송·복구, Windows 검사.
 - [계약 원본](../contracts/desktop-v1/README.md): 서버가 관리하는 후보 스키마·fixture. 앱은 commit·체크섬이 고정된 사본만 소비한다.
 - [검증 기록](validation/2026-10-18-desktop-uploader.md): 자동 검사와 실제 서비스 미검증 범위.
-- [위키](../../llvy-wiki/wiki/uploader.md): 프로젝트 연결 맥락.
+- 위키의 `wiki/uploader.md`: 프로젝트 연결 맥락.
 
-제품 앱은 빌드 시 필수 `LLVY_SERVER_ORIGIN`에 고정한 HTTPS origin의 `/api/desktop/v1/`와 서버가 승인한 Blob PUT에 직접 연결한다. 서버 `DESKTOP_UPLOADER_ENABLED`는 기능 활성화를 제어하며 앱의 연결 주소를 변경하지 않는다. 고정 계약 JSON의 `productOrigin`은 출처 메타데이터이고 앱의 기본 주소가 아니다. Worker·QStash·형제 저장소는 런타임/빌드 조건이 아니다. 웹 업로드 경로와 쿠키 계약은 유지한다.
+제품 앱은 빌드 시 필수 `REPLAY_SERVER_ORIGIN`에 고정한 HTTPS origin의 `/api/desktop/v1/`와 서버가 승인한 Blob PUT에 직접 연결한다. 서버 `DESKTOP_UPLOADER_ENABLED`는 기능 활성화를 제어하며 앱의 연결 주소를 변경하지 않는다. 고정 계약 JSON의 `productOrigin`은 출처 메타데이터이고 앱의 기본 주소가 아니다. Worker·QStash·형제 저장소는 런타임/빌드 조건이 아니다. 웹 업로드 경로는 유지하며 브라우저 세션은 다시 발급받아야 한다.
 
 ## 연결과 해제
 
-앱의 `LLVY 로그인`은 기존 Discord 브라우저 로그인을 사용한다. `/desktop/connect`에서 계정·권한·연결 수명을 확인하고 `연결 허용`을 눌러야 기기가 발급된다. PKCE S256·일회용 코드·literal loopback callback을 사용한다. uploader/admin/owner는 승인할 수 있고 viewer는 승인할 수 없다.
+앱의 `서비스 로그인`은 기존 Discord 브라우저 로그인을 사용한다. `/desktop/connect`에서 계정·권한·연결 수명을 확인하고 `연결 허용`을 눌러야 기기가 발급된다. PKCE S256·일회용 코드·literal loopback callback을 사용한다. uploader/admin/owner는 승인할 수 있고 viewer는 승인할 수 없다.
 
 기본 임시 연결은 최대 12시간, 로그인 유지는 최대 30일이다. access는 최대 15분이며 refresh 회전으로 절대 수명이 연장되지 않는다. 계정별 활성 기기 합계는 5개다. 승인 화면에서 본인의 임시 연결 하나를 명시적으로 선택하면 교환 transaction 안에서 교체한다. 이전 refresh 재사용은 해당 기기를 회수한다. 불확실한 갱신 응답은 재로그인이 필요하다.
 
@@ -54,7 +56,7 @@ Node.js와 `npm ci`로 설치한 개발 의존성(esbuild 포함)이 있는 서�
 모든 serving deployment와 과거 배포 URL에서 기능 차단 및 발급 drain을 완료한 뒤, 비밀 관리 도구에서 **회수할 DB의** `POSTGRES_URL`을 현재 프로세스에 주입하고 `DESKTOP_UPLOADER_ENABLED=false`를 명시한다. URL의 host[:port]/database와 같은 대상 확인 인자를 전달한다. 다음 주소는 가상 예시다.
 
 ```sh
-npm run desktop:revoke-all -- --apply --database-target db.example.invalid/llvy --all-deployments-disabled --issuance-drained
+npm run desktop:revoke-all -- --apply --database-target db.example.invalid/replay --all-deployments-disabled --issuance-drained
 ```
 
 이 확인 인자는 운영자가 완료한 외부 절차의 확인이며 원격 배포 상태를 자동 검증하지 않는다. 명령은 단일 회수 transaction과 감사를 실행하고 계정 검사 수·잔여 요청 회수 수만 출력한다. 이미 계정별로 회수된 요청은 잔여 요청 수에서 제외되며 이 값은 전체 기기 수가 아니다. 브라우저 세션과 완료 게임은 유지한다. DB 오류 원문과 자격 증명은 출력하지 않는다. 실패 또는 커밋 응답 유실이면 차단을 유지하고 DB 감사·이전 토큰 거부를 확인한 뒤 필요 시 다시 실행한다. 전체 회수는 반복 실행할 수 있다.
@@ -75,8 +77,6 @@ npm run desktop:revoke-all -- --apply --database-target db.example.invalid/llvy 
 
 승인 폼은 request ID를 모듈 수준 Server Action에 명시적으로 bind한다. 액션은 현재 세션을 다시 확인하고 같은 ID로 CSRF 검사와 승인 저장을 수행한다. `npm run check`에는 실제 production 빌드된 폼의 제출과 콜백 주소 반환을 확인하는 격리 검사를 포함한다.
 
-## 대회 리플레이와의 중복 경계
+## 내전 중복 처리
 
-Windows API는 계속 내전 등록만 받습니다. 웹에서 대회 공식 경기·스크림으로 이미 등록된 파일을 보내면 `state: failed`, `errorCode: replay_context_conflict`인 terminal 상태가 되며 `gameId`·`gamePath`를 반환하지 않습니다. 기존 대회 원본을 내전으로 복사하거나 이동하지 않습니다. 고정 v1 DTO의 열린 `errorCode` 문자열을 사용하며 새 endpoint나 계약 필드는 추가하지 않습니다.
-
-기존 completed/duplicate 예약의 복구는 유지합니다. 업로드·실패 정리와 일일 cleanup은 내전과 대회 양쪽 원본을 보호합니다. [전환 절차](deployment.md#대회-리플레이-저장-전환)와 [로컬 검증 범위](validation/2026-11-01-tournaments.md)를 따릅니다.
+웹과 Windows 앱이 같은 파일을 등록하면 기존 경기 ID를 반환합니다. 이미 저장된 경기의 원본은 실패·만료 정리 대상에서 제외합니다. 기기별 상태 조회와 재시도 계약은 유지합니다.

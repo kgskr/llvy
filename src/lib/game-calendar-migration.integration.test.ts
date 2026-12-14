@@ -21,7 +21,9 @@ describe("date-only migration from owner-managed access schema", () => {
     const migrationsFolder = fileURLToPath(
       new URL("../../drizzle", import.meta.url),
     );
-    const olderFolder = await mkdtemp(join(tmpdir(), "llvy-calendar-upgrade-"));
+    const olderFolder = await mkdtemp(
+      join(tmpdir(), "replay-calendar-upgrade-"),
+    );
     const client = new PGlite();
     const db = drizzle(client);
     try {

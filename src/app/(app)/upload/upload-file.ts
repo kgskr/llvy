@@ -1,25 +1,12 @@
 import { upload } from "@vercel/blob/client";
-import type { TournamentReplayContext } from "@/lib/tournament-replay-input";
-export type UploadTarget = { context: TournamentReplayContext };
 
 export type UploadState =
   | { kind: "queued" }
   | { kind: "reserving" }
   | { kind: "uploading"; progress: number }
   | { kind: "processing" }
-  | {
-      kind: "succeeded" | "duplicate";
-      gameId?: string;
-      gamePath?: string;
-      reviewState?: string;
-    }
-  | {
-      kind: "failed";
-      message: string;
-      retryable: boolean;
-      login?: boolean;
-      contextInvalid?: boolean;
-    }
+  | { kind: "succeeded" | "duplicate"; gameId: string }
+  | { kind: "failed"; message: string; retryable: boolean; login?: boolean }
   | { kind: "unknown" | "not_started"; message: string };
 
 export type UploadDependencies = {
@@ -123,13 +110,6 @@ function unknownOutcome(): Outcome {
   };
 }
 
-function invalidContext(message: string): Outcome {
-  return {
-    state: { kind: "failed", message, retryable: false, contextInvalid: true },
-    stop: true,
-  };
-}
-
 async function post(
   fetcher: typeof fetch,
   url: string,
@@ -154,7 +134,6 @@ export async function uploadFile(
   signal: AbortSignal,
   update: (state: UploadState) => void,
   dependencies: UploadDependencies = { fetch, upload },
-  target?: UploadTarget,
 ): Promise<Outcome> {
   let stage: Stage = "reserving";
   const checkActive = () => {
@@ -169,13 +148,8 @@ export async function uploadFile(
       (requestSignal) =>
         post(
           dependencies.fetch,
-          target
-            ? `/api/tournaments/${target.context.tournamentId}/uploads`
-            : "/api/uploads",
-          {
-            filename: file.name,
-            ...(target ? { context: target.context } : {}),
-          },
+          "/api/uploads",
+          { filename: file.name },
           requestSignal,
         ),
     );
@@ -199,12 +173,6 @@ export async function uploadFile(
         "리플레이 등록이 일시 중지되었습니다. 잠시 후 다시 시도하세요.",
       );
     const binding = bindingFrom(reservation.data);
-    if (
-      target &&
-      reservation.response.status === 400 &&
-      typeof reservation.data?.error === "string"
-    )
-      return invalidContext(reservation.data.error);
     if (!reservation.response.ok || !binding)
       return failed(
         "업로드를 준비하지 못했습니다. 연결과 서비스 상태를 확인한 뒤 다시 시도하세요.",
@@ -250,9 +218,7 @@ export async function uploadFile(
       (requestSignal) =>
         post(
           dependencies.fetch,
-          target
-            ? `/api/tournaments/${target.context.tournamentId}/process`
-            : "/api/process",
+          "/api/process",
           {
             uploadId: binding.uploadId,
             nonce: binding.nonce,
@@ -274,8 +240,6 @@ export async function uploadFile(
         "리플레이 등록이 일시 중지되어 저장하지 않았습니다. 잠시 후 다시 시도하세요.",
       );
     if (response.ok) {
-      if (target && data?.duplicate === true && data.gameId === undefined)
-        return { state: { kind: "duplicate" }, stop: false };
       if (
         typeof data?.gameId !== "string" ||
         !data.gameId ||
@@ -286,44 +250,10 @@ export async function uploadFile(
         state: {
           kind: data.duplicate ? "duplicate" : "succeeded",
           gameId: data.gameId,
-          ...(target
-            ? {
-                gamePath: `/tournaments/${target.context.tournamentId}/games/${encodeURIComponent(data.gameId)}`,
-                reviewState:
-                  data.reviewState === "pending_review"
-                    ? "pending_review"
-                    : "confirmed",
-              }
-            : {}),
         },
         stop: false,
       };
     }
-    if (
-      target &&
-      response.status === 409 &&
-      data?.code === "tournament_context_invalid"
-    )
-      return invalidContext(
-        typeof data.error === "string" ? data.error : "경기 정보를 확인하세요.",
-      );
-    if (
-      response.status === 409 &&
-      ["replay_context_conflict", "tournament_context_invalid"].includes(
-        String(data?.code),
-      )
-    )
-      return {
-        state: {
-          kind: "failed",
-          message:
-            typeof data?.error === "string"
-              ? data.error
-              : "경기 분류를 확인하세요.",
-          retryable: false,
-        },
-        stop: false,
-      };
     if (
       [400, 410, 413, 422].includes(response.status) &&
       typeof data?.error === "string"

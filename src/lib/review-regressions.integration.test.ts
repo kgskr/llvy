@@ -129,7 +129,7 @@ it.each(["absent", "pending"])(
     }
     const accepted = await older;
     expect(accepted.headers.get("location")).toBe("/login?error=unavailable");
-    expect(accepted.cookies.get("llvy_session")).toBeUndefined();
+    expect(accepted.cookies.get("replay_session")).toBeUndefined();
     expect(
       await db
         .select()
@@ -140,7 +140,7 @@ it.each(["absent", "pending"])(
       request(await createLoginAttempt("/"), "retry"),
     );
     expect(retry.headers.get("location")).toBe("/");
-    mocks.token = retry.cookies.get("llvy_session")?.value;
+    mocks.token = retry.cookies.get("replay_session")?.value;
     expect(await getSession()).toMatchObject({
       discordUserId: userId,
       role: "viewer",
@@ -334,7 +334,7 @@ it("keeps SQL, client normalization and Unicode lowercase equivalent", async () 
     if (process.versions.unicode === unicode.unicode)
       expect(expected).toBe(value.normalize("NFC").trim().toLowerCase());
     const result = await client.query<{ value: string }>(
-      "select llvy_normalize_search_v1($1) as value",
+      "select replay_normalize_search_v1($1) as value",
       [value],
     );
     expect(result.rows[0].value).toBe(expected);

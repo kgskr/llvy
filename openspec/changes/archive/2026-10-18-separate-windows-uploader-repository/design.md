@@ -1,6 +1,6 @@
 ## Context
 
-`add-go-windows-replay-uploader`는 61개 미완료 작업과 7개 델타 명세를 가진 계획이다. 웹 런타임은 변경하지 않고, 서버 계획은 LLVY에 남기며 앱 계획과 독립 릴리스 책임을 형제 저장소로 옮긴다.
+`add-go-windows-replay-uploader`는 61개 미완료 작업과 7개 델타 명세를 가진 계획이다. 웹 런타임은 변경하지 않고, 서버 계획은 서비스에 남기며 앱 계획과 독립 릴리스 책임을 형제 저장소로 옮긴다.
 
 ## Goals / Non-Goals
 
@@ -12,15 +12,15 @@
 
 ### 저장소와 계획 분리
 
-LLVY의 활성 변경 이름은 `add-desktop-replay-upload-api`, 새 저장소의 앱 변경은 `add-go-windows-replay-uploader`로 한다. Windows UI·탐색·배포 명세는 앱으로 이동하고 인증·업로드 공개 계약과 기존 웹 명세 변경은 서버에 남긴다. 공개 계약이 정의하는 클라이언트 준수 조건은 계약 원본의 일부이며, 앱은 이를 참조한다. Windows 자격 증명 저장 구현은 앱 명세로 옮긴다.
+서비스의 활성 변경 이름은 `add-desktop-replay-upload-api`, 새 저장소의 앱 변경은 `add-go-windows-replay-uploader`로 한다. Windows UI·탐색·배포 명세는 앱으로 이동하고 인증·업로드 공개 계약과 기존 웹 명세 변경은 서버에 남긴다. 공개 계약이 정의하는 클라이언트 준수 조건은 계약 원본의 일부이며, 앱은 이를 참조한다. Windows 자격 증명 저장 구현은 앱 명세로 옮긴다.
 
 같은 저장소에서 경로 필터로 배포를 나누는 기존 선택은 독립 저장소와 버전 계약으로 대체한다. 실제 앱 코드가 없으므로 Go 버전·모듈 경로·CI를 임의로 확정하지 않는다.
 
 ### 계약 소유권과 독립 실행
 
-LLVY의 `contracts/desktop-v1/`가 향후 기계 판독 계약·fixture의 원본이다. 지금은 관리 절차만 둔다. 앱은 구현 시 원본 commit과 체크섬을 기록한 계약 사본을 자체 저장소에 포함해 단독으로 빌드·검증한다. 형제 경로 import·submodule·부동 최신 버전 다운로드를 빌드 전제로 삼지 않는다. 배포된 exe의 v1 호환성을 지키며 서버 호환 배포 후 앱을 발행한다.
+서비스의 `contracts/desktop-v1/`가 향후 기계 판독 계약·fixture의 원본이다. 지금은 관리 절차만 둔다. 앱은 구현 시 원본 commit과 체크섬을 기록한 계약 사본을 자체 저장소에 포함해 단독으로 빌드·검증한다. 형제 경로 import·submodule·부동 최신 버전 다운로드를 빌드 전제로 삼지 않는다. 배포된 exe의 v1 호환성을 지키며 서버 호환 배포 후 앱을 발행한다.
 
-업로더는 LLVY API와 서버가 승인한 Blob 전송에 연결한다. Worker·QStash는 업로더의 의존성이 아니다. `DESKTOP_UPLOADER_ENABLED` 기본 false는 서버 구현 계획으로 유지하며 Worker 연동 설정과 분리한다.
+업로더는 서비스 API와 서버가 승인한 Blob 전송에 연결한다. Worker·QStash는 업로더의 의존성이 아니다. `DESKTOP_UPLOADER_ENABLED` 기본 false는 서버 구현 계획으로 유지하며 Worker 연동 설정과 분리한다.
 
 ### 이력과 완료 상태
 

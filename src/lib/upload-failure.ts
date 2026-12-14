@@ -122,12 +122,6 @@ export async function recordUploadFailure(input: {
           ...metadata.failure,
           originalFilename: metadata.originalFilename,
           channel: desktop ? "desktop" : "browser",
-          ...(row.tournamentContext
-            ? {
-                gameDomain: "tournament",
-                tournamentId: row.tournamentContext.tournamentId,
-              }
-            : {}),
           ...(desktop ? { deviceSessionId: desktop.deviceSessionId } : {}),
         },
       },

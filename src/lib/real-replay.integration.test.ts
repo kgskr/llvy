@@ -32,7 +32,7 @@ vi.mock("@/db", async () => ({ db: (await import("@/test/database")).db }));
 vi.mock("next/headers", () => ({
   cookies: async () => ({
     get: (name: string) =>
-      name === "llvy_session" && mocks.token
+      name === "replay_session" && mocks.token
         ? { value: mocks.token }
         : undefined,
   }),
@@ -41,7 +41,7 @@ vi.mock("@vercel/blob", () => ({ del: vi.fn(async () => {}) }));
 
 // Opt-in only: the private replay stays at its original path, is read without
 // modification, and is never copied into fixtures or any persistent database.
-const replayFile = process.env.LLVY_REPLAY_FILE;
+const replayFile = process.env.REPLAY_REPLAY_FILE;
 
 describe.skipIf(!replayFile)("private replay end-to-end processing", () => {
   let bytes: Uint8Array<ArrayBuffer>;
@@ -58,7 +58,8 @@ describe.skipIf(!replayFile)("private replay end-to-end processing", () => {
   const authorizedUrls = new Set<string>();
 
   beforeAll(async () => {
-    if (!replayFile) throw new Error("Set LLVY_REPLAY_FILE to a local replay.");
+    if (!replayFile)
+      throw new Error("Set REPLAY_REPLAY_FILE to a local replay.");
     const [fileBytes, fileStat] = await Promise.all([
       readFile(replayFile),
       stat(replayFile),

@@ -151,44 +151,47 @@ describe("expired upload reconciliation", () => {
     ]);
   });
 
-  it("keeps a committed game's Blob even when processing state was lost", async () => {
-    const binding = await agedBinding("committed");
-    const url = `${origin}/${binding.pathname}`;
-    await db
-      .update(pendingUploads)
-      .set({ state: "processing", blobUrl: url })
-      .where(eq(pendingUploads.id, binding.uploadId));
-    const [game] = await db
-      .insert(games)
-      .values({
-        fileHash: "committed-hash",
-        blobUrl: url,
-        playedAt: "2026-10-05",
-        playedAtSource: "upload",
-      })
-      .returning({ id: games.id });
+  it.each([true, false])(
+    "keeps a committed game’s Blob after lost processing state (excluded=%s)",
+    async (excluded) => {
+      const binding = await agedBinding("committed");
+      const url = `${origin}/${binding.pathname}`;
+      await db
+        .update(pendingUploads)
+        .set({ state: "processing", blobUrl: url })
+        .where(eq(pendingUploads.id, binding.uploadId));
+      const [game] = await db
+        .insert(games)
+        .values({
+          fileHash: "committed-hash",
+          excludedAt: excluded ? new Date() : null,
+          blobUrl: url,
+          playedAt: "2026-10-05",
+          playedAtSource: "upload",
+        })
+        .returning({ id: games.id });
 
-    expect(await reconcileExpiredUploads()).toMatchObject({ removed: 1 });
-    expect(list).not.toHaveBeenCalled();
-    expect(del).not.toHaveBeenCalled();
-    expect(await getPendingUpload(binding.uploadId)).toBeNull();
-    expect(await terminalLogs(binding.uploadId)).toEqual([
-      expect.objectContaining({
-        actorRole: "owner",
-        targetId: binding.uploadId,
-        requestId: binding.uploadId,
-        result: "success",
-        after: {
-          gameId: game.id,
-          reason: "reconciled_commit",
-          gameDomain: "inhouse",
-          channel: "browser",
-          originalFilename: null,
-        },
-      }),
-    ]);
-    expect((await db.select().from(games))[0].blobUrl).toBe(url);
-  });
+      expect(await reconcileExpiredUploads()).toMatchObject({ removed: 1 });
+      expect(list).not.toHaveBeenCalled();
+      expect(del).not.toHaveBeenCalled();
+      expect(await getPendingUpload(binding.uploadId)).toBeNull();
+      expect(await terminalLogs(binding.uploadId)).toEqual([
+        expect.objectContaining({
+          actorRole: "owner",
+          targetId: binding.uploadId,
+          requestId: binding.uploadId,
+          result: "success",
+          after: {
+            gameId: game.id,
+            reason: "reconciled_commit",
+            channel: "browser",
+            originalFilename: null,
+          },
+        }),
+      ]);
+      expect((await db.select().from(games))[0].blobUrl).toBe(url);
+    },
+  );
 
   it("retains a retryable binding when Blob deletion fails", async () => {
     const binding = await agedBinding("retry");

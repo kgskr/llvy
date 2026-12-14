@@ -8,7 +8,7 @@ export default async function HomePage() {
 
   return (
     <section className="search-landing" aria-labelledby="search-landing-title">
-      <h1 id="search-landing-title">LLVY</h1>
+      <h1 id="search-landing-title">전적 검색</h1>
       <p className="search-landing-description">
         모임원 이름이나 롤 닉네임으로 전적을 찾아보세요.
       </p>

@@ -132,7 +132,7 @@
 
 `docs/documentation.md` 기준으로 구현 시 README 권한 표, `docs/discord-auth.md`, `docs/architecture.md`, `docs/development.md`, `docs/deployment.md`, `docs/desktop-uploader.md`, `contracts/desktop-v1/{README.md,schema.json,fixtures.json}`을 갱신한다. 문서는 로컬 구현과 운영 적용 상태를 구분한다.
 
-`llvy-uploader`의 `contracts/desktop-v1/`, 역할 파서·표시·session 테스트, README와 개발 안내는 서버 계약 고정 revision으로 별도 동기화한다. `llvy-wiki/wiki/uploader.md`, `wiki/architecture.md`, `wiki/decisions.md`와 해당 변경의 색인/log는 네 역할과 위임 범위를 설명한다. 앱 파서·테스트·안내와 위키 요약은 로컬에서 갱신했다. 계약 원본 `fe32e8a93a426b0446338d24c201c5b778dab682`와 앱 사본/hash를 로컬에서 고정했다. 계약 원격 공개와 실환경 검증은 미완료다. 형제 저장소 유무를 LLVY 빌드 조건으로 만들지 않는다.
+`uploader`의 `contracts/desktop-v1/`, 역할 파서·표시·session 테스트, README와 개발 안내는 서버 계약 고정 revision으로 별도 동기화한다. `wiki/wiki/uploader.md`, `wiki/architecture.md`, `wiki/decisions.md`와 해당 변경의 색인/log는 네 역할과 위임 범위를 설명한다. 앱 파서·테스트·안내와 위키 요약은 로컬에서 갱신했다. 계약 원본 `fe32e8a93a426b0446338d24c201c5b778dab682`와 앱 사본/hash를 로컬에서 고정했다. 계약 원격 공개와 실환경 검증은 미완료다. 형제 저장소 유무를 서비스 빌드 조건으로 만들지 않는다.
 
 ## Risks / Trade-offs
 

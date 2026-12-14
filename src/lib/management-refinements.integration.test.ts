@@ -338,9 +338,6 @@ describe("active-game unlinked account queue", () => {
         gameName: both.gameName,
         tagLine: "KR1",
         gameCount: 1,
-        inhouseCount: 1,
-        officialCount: 0,
-        scrimCount: 0,
       },
     ]);
     expect(await setGameExcluded(excluded.id, false)).toBe(true);
@@ -351,18 +348,12 @@ describe("active-game unlinked account queue", () => {
         gameName: both.gameName,
         tagLine: "KR1",
         gameCount: 2,
-        inhouseCount: 2,
-        officialCount: 0,
-        scrimCount: 0,
       },
       {
         id: excludedOnly.id,
         gameName: excludedOnly.gameName,
         tagLine: "KR1",
         gameCount: 1,
-        inhouseCount: 1,
-        officialCount: 0,
-        scrimCount: 0,
       },
     ]);
     await setGameExcluded(active.id, true);

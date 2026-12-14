@@ -16,11 +16,11 @@ Existing viewer/uploader/admin/owner protected reads and ordinary business mutat
 
 ### Requirement: Membership lookup results have version protection without user tokens
 
-Session storage SHALL NOT contain Discord user access/refresh tokens, provider token ciphertext, provider-expiry fields or provider refresh leases. Hashes and lifecycle fields for LLVY-issued desktop credentials SHALL remain distinct from provider credentials and SHALL NOT introduce Discord token persistence or provider refresh. Login, administrator/uploader grant and scheduled membership reconciliation SHALL use the configured server bot token and stable verified/persisted Discord account ID independently of individual sessions. Membership results SHALL be stored per account and configured guild with version protection so an obsolete result cannot overwrite a newer account admission/denial decision. Result storage SHALL NOT reactivate revoked sessions or grants. External calls SHALL NOT hold database row locks through network waits.
+Session storage SHALL NOT contain Discord user access/refresh tokens, provider token ciphertext, provider-expiry fields or provider refresh leases. Hashes and lifecycle fields for application-issued desktop credentials SHALL remain distinct from provider credentials and SHALL NOT introduce Discord token persistence or provider refresh. Login, administrator/uploader grant and scheduled membership reconciliation SHALL use the configured server bot token and stable verified/persisted Discord account ID independently of individual sessions. Membership results SHALL be stored per account and configured guild with version protection so an obsolete result cannot overwrite a newer account admission/denial decision. Result storage SHALL NOT reactivate revoked sessions or grants. External calls SHALL NOT hold database row locks through network waits.
 
 #### Scenario: Scheduled check has no user token or session
 
-- **WHEN** daily reconciliation checks a registered active account whose user token was discarded and which has no active LLVY session
+- **WHEN** daily reconciliation checks a registered active account whose user token was discarded and which has no active application session
 - **THEN** the bot SHALL perform membership lookup without user-token refresh or target re-login
 
 #### Scenario: Obsolete response arrives
@@ -31,7 +31,7 @@ Session storage SHALL NOT contain Discord user access/refresh tokens, provider t
 #### Scenario: Bot token is rotated
 
 - **WHEN** serving instances receive a valid replacement DISCORD_BOT_TOKEN
-- **THEN** later permitted membership requests SHALL use it without replacing otherwise valid LLVY session cookies or bypassing shared rate-limit waits
+- **THEN** later permitted membership requests SHALL use it without replacing otherwise valid application session cookies or bypassing shared rate-limit waits
 
 ### Requirement: Confirmed departure revokes account sessions and grants atomically
 

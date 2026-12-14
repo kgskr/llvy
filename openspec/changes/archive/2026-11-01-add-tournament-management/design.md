@@ -2,7 +2,7 @@
 
 [현재 스키마](../../../../src/db/schema.ts)의 `members`는 모임원 식별자이며 `riot_accounts`가 부계정을 연결한다. 로그인 계정은 별도이므로 팀장과 서비스 권한을 연결하지 않는다. 변경 전에는 대회·팀 테이블이 없었다. [모임원 명세](../../../specs/member-registry/spec.md), [감사 명세](../../../specs/account-audit-upload-binding/spec.md)와 현재 역할 구현을 재사용한다.
 
-이 변경은 웹·서버의 대회와 팀 관리만 구현한다. [리플레이 변경](../../add-tournament-replay-management/design.md)은 이 변경의 팀/명단 버전을 참조하며 별도 구현·검증한다.
+이 변경은 웹·서버의 대회와 팀 관리만 구현한다. [리플레이 변경](../../../withdrawn/add-tournament-replay-management/design.md)은 이 변경의 팀/명단 버전을 참조하며 별도 구현·검증한다.
 
 ## Goals / Non-Goals
 

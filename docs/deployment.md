@@ -78,7 +78,11 @@ openssl rand -base64 32
 이 값들은 서버 전용입니다. `NEXT_PUBLIC_` 접두사를 붙이거나 Git에 올리지 마세요.
 Preview 배포도 사용할 경우 별도 DB·Blob과 해당 도메인의 Discord 콜백을 설정합니다.
 
+가입 버튼은 `MAIN_SIGNUP_URL`에 유효한 HTTP(S) 주소를 설정해야 표시됩니다. 미설정 시 외부 가입 페이지로 연결하지 않습니다.
+
 ## 4. 데이터베이스 초기화
+
+이 버전은 빈 DB에 설치합니다. SQL 함수 이름과 기기 기본 이름을 초기 마이그레이션부터 변경했으므로 이전 설치에 덧씌우지 마세요. 새 DB와 별도 Blob 스토어, 새 인증 키를 사용하고 다시 로그인하세요. 기존 쿠키와 기기 연결은 이어지지 않습니다.
 
 로컬에 Node.js 24.x를 준비하고 저장소 루트에서 `npm ci`를 실행합니다.
 `.env.local`이 없다면 [`.env.example`](../.env.example)을 복사한 뒤,
@@ -176,35 +180,8 @@ SDK 취소와 별도의 시간 제한을 함께 사용하므로 늦은 응답이
 
 구코드 rollback 전에 업로더 grant를 새 서비스로 회수하고 웹/desktop 세션·미완료 승인을 무효화한다. 모든 serving version에서 새 업로드를 차단하고 진행 중 처리를 drain한 뒤 돌아간다. 이미 발급한 Blob PUT 권한은 만료 전까지 바이트 전송이 가능할 수 있으나 새 승인·최종 DB 저장은 회수된 권한으로 허용되지 않는다. 새 컬럼·grant·감사는 삭제하거나 admin grant로 변환하지 않는다. 기존 생년 포함 캐시를 구코드가 읽지 않는지도 확인한다. 실제 운영 rollback 수행은 [검증 기록](validation/2026-10-19-uploader-role.md)의 미완료 항목이다.
 
-## 대회 리플레이 저장 전환
+## 내전 등록 일시 중지
 
-대회·팀은 migration `0011`, 대회 경기와 전역 해시 등록부는 `0012`, 최초 저장 신원의 분리 보존은 `0013`에 추가됩니다. 새 코드가 모든 스키마를 사용하므로 `0013`까지 적용한 뒤 새 앱을 시작합니다. `replay_storage_policy`의 `replays` 행은 `paused=false`, `tournament_enabled=false`가 기본입니다. 이 값은 PostgreSQL 정책이며 환경변수가 아닙니다. 실제 Blob·운영 수용 검사 전에는 대회 리플레이 등록을 켜지 않습니다.
+빈 DB에 `0011_replay_policy.sql`까지 적용합니다. 기존에 다른 이력으로 초기화한 DB를 재사용하지 마세요. 새 설치에는 독립된 Blob 저장소와 Redis 키 접두사를 사용합니다.
 
-`0013`은 참가자의 불변 `ingested_identity`를 공식 확정 귀속과 분리합니다. 변경되지 않은 최초 스크림(revision 1, 명단 귀속 없음)만 기존 스냅샷으로 보완하고, 그 외 과거 최초 신원은 NULL(알 수 없음)로 남깁니다. 현재 계정 연결이나 이후 확정 기록으로 과거를 추정하지 않으며 기존 확정 값은 보존합니다. 새 등록의 미연결 신원은 null 필드를 가진 객체로 저장되어 과거 미상 값과 구분됩니다.
-
-1. 업로드 예약·토큰·웹/desktop 처리와 업로드 정기 정리 요청을 라우팅 단계에서 일시 차단하고 기존 배포의 cron을 중지합니다. 이미 실행 중인 처리와 Blob 삭제 작업이 끝났는지 확인합니다. `0012` 이전에는 DB 정책 행과 트리거가 없으므로 이 단계를 DB 플래그로 대체할 수 없습니다. 예약 데이터는 삭제하지 않습니다.
-2. 백업과 writer 배수를 확인하고 `npm run db:migrate`를 실행합니다. `0012`는 기존 `games` 쓰기를 잠근 채 hash/ID를 backfill하고 양쪽 writer의 등록부 트리거를 설치합니다. 기존 ID·Blob URL·pending과 desktop 결과는 바꾸지 않습니다.
-3. 전환 중 `UPDATE replay_storage_policy SET paused=true WHERE id='replays';`로 신규 예약·경기 삽입·processing/cleaning claim을 차단합니다. 이미 claim한 네트워크 정리는 DB 잠금만으로 중지되지 않으므로 1단계 배수는 계속 필요합니다.
-4. 웹·desktop writer, 상태 조회, 토큰 발급과 모든 cleanup을 새 코드로 교체합니다. 구 배포 URL과 cron이 계속 요청을 받지 않는지도 확인합니다. 대회 기능은 계속 비활성 상태로 둡니다.
-5. 아래 누락 검사가 두 영역 모두 0이고 기존 내전 중복·상태 복구·예약 결과가 유지되는지 확인합니다. `paused=false`로 되돌리고 기존 내전과 만료 정리를 재개합니다. 격리된 실제 Blob에서 공식 업로드→검토→확정, 스크림 즉시 저장, 중복/분류 충돌과 원본 보존을 검증한 후에만 `tournament_enabled=true`로 변경합니다.
-
-```sql
-SELECT count(*) AS missing_inhouse
-FROM games g LEFT JOIN replay_registry r
-  ON r.inhouse_game_id=g.id AND r.file_hash=g.file_hash
-WHERE r.file_hash IS NULL;
-SELECT count(*) AS missing_tournament
-FROM tournament_games g LEFT JOIN replay_registry r
-  ON r.tournament_game_id=g.id AND r.file_hash=g.file_hash
-WHERE r.file_hash IS NULL;
-```
-
-중단하려면 먼저 `tournament_enabled=false`로 신규 대회 등록을 막습니다. 기존 대회 조회·검토·전역 중복 판정·양쪽 원본 보존 cleanup은 유지합니다. 구 코드의 games-only cleanup으로 되돌리거나 등록부·대회 테이블을 삭제하지 않습니다. 전체 처리를 잠시 멈출 때는 라우팅/cron 중지·배수와 `paused=true`를 함께 사용합니다. migration의 역적용을 일반 rollback으로 사용하지 않습니다.
-
-정책 차단 시 웹 예약·처리는 `503 replay_submission_unavailable`과 `Retry-After: 30`을 반환합니다. 예약·계정/전체 예산·감사는 같은 트랜잭션이므로 수락되지 않은 예약은 예산을 소비하지 않습니다. 처리 선점 뒤 정책 거절로 롤백이 확인된 경우에만 예약을 pending으로 되돌리고 Blob은 보존합니다. 브라우저 큐는 멈추며 명시적 재시도는 새 예약을 사용합니다. 이전 미참조 객체는 만료 정리가 처리합니다. COMMIT 결과 불명확·선점 해제 실패는 재시도 가능한 정책 거절로 표시하지 않습니다.
-
-만료 정리가 pause로 새 cleaning 선점을 거절당하면 `paused: true`와 그때까지의 처리 건수를 반환하고 배치를 끝냅니다. 이미 선점한 네트워크 정리의 중단을 보장하지 않으므로 라우팅·cron 배수는 여전히 필요합니다.
-
-desktop도 전송 후 정책 거절로 롤백이 확인된 경우에 한해 job과 예약의 선점을 함께 해제합니다. `503 temporarily_unavailable`과 `Retry-After: 30` 뒤 기존 상태 조회로 `pending`을 확인하고 같은 만료 전 예약·객체로 재개합니다. 예약·선점 단계의 정책 거절도 같은 30초 대기 시간을 반환합니다. 기존 v1 복구 흐름을 사용하며 새 한도 차감이나 PUT을 요구하지 않습니다. 불확정 COMMIT·예약/claim 만료·claim 만료 시각 누락·기기/claim 변경·정리 선점은 자동 해제하지 않습니다.
-
-현재 [로컬 검증 기록](validation/2026-11-01-tournaments.md)은 운영 전환이나 실제 Blob 수용 완료를 뜻하지 않습니다.
+유지보수 전에는 업로드·정리 요청과 예약 작업을 중지하고 진행 중인 작업을 마칩니다. `replay_storage_policy`의 `id = 'replays'` 행에서 `paused`를 true로 변경하면 새 예약, 처리·정리 선점 및 경기 삽입을 차단합니다. 이 설정만으로 진행 중인 외부 전송이 취소되지는 않습니다. 재개 시 같은 행을 false로 복원하고 요청과 예약 작업을 다시 허용합니다.

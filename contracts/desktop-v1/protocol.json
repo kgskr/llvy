@@ -1,8 +1,8 @@
 {
   "protocol": "desktop-v1",
   "status": "candidate-live-blob-validation-pending",
-  "clientId": "llvy-windows-uploader",
-  "productOrigin": "https://llvy.my",
+  "clientId": "replay-windows-uploader",
+  "productOrigin": "https://example.invalid",
   "scope": "replay:upload replay:status",
   "maxUploadBytes": 67108864,
   "transfer": {

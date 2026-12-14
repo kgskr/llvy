@@ -101,7 +101,7 @@ lint/typecheck/build/format 및 OpenSpec strict 통과. 가입 거절/회수 잠
 
 2026-10-09 이름 표시 후속 결과: 서버 payload·역할별 HTML·닉네임 검색·실제 임시 Valkey 9의
 이전 namespace 분리 회귀를 통과했다. `VITEST_MAX_WORKERS=4`, 로컬 Valkey 테스트 URL과
-`LLVY_REPLAY_FILE`을 지정한 `npm run check`에서 39개 파일/702개 테스트와
+`REPLAY_REPLAY_FILE`을 지정한 `npm run check`에서 39개 파일/702개 테스트와
 lint/typecheck/build/format이 통과했고 OpenSpec strict도 통과했다. 별도 PostgreSQL 연결이
 필요한 1개 파일/3개 테스트는 이번 검증에서 제외했다. 기본 동시 실행에서는 기존 600회 로그인
 시도 테스트가 5초 제한을 초과했으나 단독 실행과 동시 실행 수를 4개로 제한한 전체 검사에서

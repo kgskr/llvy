@@ -14,10 +14,6 @@ import { lockUploadAuthority } from "@/lib/authority";
 import { appendAudit, type DbTransaction } from "@/lib/audit";
 import { gameParticipants, games, riotAccounts } from "@/db/schema";
 import {
-  replayOwnerByHash,
-  ReplayContextConflict,
-} from "@/lib/replay-ownership";
-import {
   assertGameVersionBudget,
   assertWithinIngestBudget,
 } from "@/lib/ingest-budget";
@@ -39,7 +35,7 @@ export type IngestResult = {
 const MIN_PLAYED_AT = Date.UTC(2009, 0, 1);
 const MAX_TRANSACTION_ATTEMPTS = 3;
 
-export function resolvePlayedAt(lastModified: number | null | undefined): {
+function resolvePlayedAt(lastModified: number | null | undefined): {
   playedAt: string;
   playedAtSource: "file_mtime" | "upload";
   nameObservedAt: Date | null;
@@ -101,9 +97,6 @@ export async function ingestReplay(input: {
     else if (input.actor) await lockUploadAuthority(tx, input.actor);
   };
   const fileHash = sha256Hex(input.bytes);
-
-  const owner = await replayOwnerByHash(fileHash);
-  if (owner?.domain === "tournament") throw new ReplayContextConflict();
 
   const existing = await db
     .select({ id: games.id })
@@ -252,16 +245,7 @@ export async function ingestReplay(input: {
       await input.desktop?.finalize(tx, { gameId, duplicate: false }, fileHash);
       return { gameId, duplicate: false };
     }),
-  ).catch(async (error: unknown) => {
-    // Only a confirmed uniqueness rollback can be translated; an unknown
-    // COMMIT outcome must still preserve the object for reconciliation.
-    if (
-      postgresErrorCode(error) === "23505" &&
-      (await replayOwnerByHash(fileHash))?.domain === "tournament"
-    )
-      throw new ReplayContextConflict();
-    throw error;
-  });
+  );
   if (!result.duplicate) await invalidateQueryCache();
   return result;
 }
@@ -295,8 +279,8 @@ function participantIdentityKey(participant: ParsedParticipant): string {
   );
 }
 
-/** All replay destinations must acquire account locks in this binary order. */
-export function compareParticipantIdentity(
+/** Concurrent ingestions must acquire account locks in this binary order. */
+function compareParticipantIdentity(
   left: ParsedParticipant,
   right: ParsedParticipant,
 ): number {
@@ -305,11 +289,9 @@ export function compareParticipantIdentity(
   return leftKey < rightKey ? -1 : leftKey > rightKey ? 1 : 0;
 }
 
-export { postgresErrorCode } from "@/lib/postgres-error";
-
 /** Mixed legacy/PUUID identities can still acquire conflicting locks. Retry
  * only PostgreSQL errors that guarantee rollback, never a lost COMMIT reply. */
-export async function retryRolledBackTransaction<T>(
+async function retryRolledBackTransaction<T>(
   work: () => Promise<T>,
 ): Promise<T> {
   for (let attempt = 1; ; attempt += 1) {
@@ -338,7 +320,7 @@ function isUniqueConflict(error: unknown): boolean {
  * renamed player keeps one account (and its member link); pre-Riot-ID replays
  * without a puuid fall back to (game_name, tag_line).
  */
-export async function findOrCreateAccount(
+async function findOrCreateAccount(
   tx: Tx,
   p: ParsedParticipant,
   nameObservedAt: Date | null,

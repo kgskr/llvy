@@ -2,11 +2,11 @@ import { spawnSync } from "node:child_process";
 
 let local = false;
 try {
-  const url = new URL(process.env.LLVY_POSTGRES_TEST_URL);
+  const url = new URL(process.env.REPLAY_POSTGRES_TEST_URL);
   local =
     ["postgres:", "postgresql:"].includes(url.protocol) &&
     url.hostname === "127.0.0.1" &&
-    url.pathname === "/llvy_auth_test" &&
+    url.pathname === "/replay_auth_test" &&
     !url.search &&
     !url.hash;
 } catch {
@@ -14,7 +14,7 @@ try {
 }
 if (!local) {
   console.error(
-    "Set LLVY_POSTGRES_TEST_URL to a disposable local PostgreSQL database named llvy_auth_test. Its authentication and game/member tables will be cleared.",
+    "Set REPLAY_POSTGRES_TEST_URL to a disposable local PostgreSQL database named replay_auth_test. Its authentication and game/member tables will be cleared.",
   );
   process.exit(1);
 }

@@ -5,7 +5,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 
 import { UPLOAD_BUDGET } from "@/lib/limits";
 
-import type { UploadState, UploadTarget } from "./upload-file";
+import type { UploadState } from "./upload-file";
 import {
   eligible,
   MAX_UPLOAD_FILES,
@@ -24,17 +24,11 @@ function statusLabel(state: UploadState): string {
     case "processing":
       return "파싱 및 저장 중";
     case "succeeded":
-      return state.reviewState === "pending_review"
-        ? "저장 완료 · 공식 경기 검토 대기"
-        : "저장 완료";
+      return "저장 완료";
     case "duplicate":
       return "이미 저장된 리플레이";
     case "failed":
-      return state.contextInvalid
-        ? "경기 정보 확인 필요"
-        : state.retryable
-          ? "업로드 실패"
-          : "파일 확인 필요";
+      return state.retryable ? "업로드 실패" : "파일 확인 필요";
     case "unknown":
       return "결과 확인 필요";
     case "not_started":
@@ -42,9 +36,9 @@ function statusLabel(state: UploadState): string {
   }
 }
 
-export default function UploadForm({ target }: { target?: UploadTarget } = {}) {
-  const [queue] = useState(() => new UploadQueue(undefined, target));
-  const { items, busy, notice, contextError } = useSyncExternalStore(
+export default function UploadForm() {
+  const [queue] = useState(() => new UploadQueue());
+  const { items, busy, notice } = useSyncExternalStore(
     queue.subscribe,
     queue.getSnapshot,
     queue.getSnapshot,
@@ -53,12 +47,9 @@ export default function UploadForm({ target }: { target?: UploadTarget } = {}) {
   const current = items.find(({ state }) =>
     ["reserving", "uploading", "processing"].includes(state.kind),
   );
-  const canStart =
-    !contextError && items.some(({ state }) => eligible(state, "selected"));
-  const canRetry =
-    !contextError && items.some(({ state }) => eligible(state, "retry"));
-  const canContinue =
-    !contextError && items.some(({ state }) => eligible(state, "continue"));
+  const canStart = items.some(({ state }) => eligible(state, "selected"));
+  const canRetry = items.some(({ state }) => eligible(state, "retry"));
+  const canContinue = items.some(({ state }) => eligible(state, "continue"));
   const needsLogin = items.some(
     ({ state }) => state.kind === "failed" && state.login,
   );
@@ -66,7 +57,7 @@ export default function UploadForm({ target }: { target?: UploadTarget } = {}) {
   return (
     <section className="card stack upload-form">
       <div>
-        <h1>{target ? "대회 리플레이 업로드" : "리플레이 업로드"}</h1>
+        <h1>리플레이 업로드</h1>
         <p className="muted">
           League 클라이언트에서 내려받은 .rofl 파일을 선택하면 순서대로 게임
           정보와 참가자 전적을 추출해 저장합니다.
@@ -86,7 +77,7 @@ export default function UploadForm({ target }: { target?: UploadTarget } = {}) {
             type="file"
             accept=".rofl"
             multiple
-            disabled={busy || Boolean(contextError)}
+            disabled={busy}
             aria-describedby="upload-selection-note upload-lifetime-note"
             onChange={(event) => {
               queue.select(Array.from(event.currentTarget.files ?? []));
@@ -176,32 +167,14 @@ export default function UploadForm({ target }: { target?: UploadTarget } = {}) {
                   {state.message}
                 </p>
               )}
-              {(state.kind === "succeeded" || state.kind === "duplicate") &&
-                (state.gameId ? (
-                  <Link
-                    href={
-                      state.gamePath ??
-                      `/games/${encodeURIComponent(state.gameId)}`
-                    }
-                  >
-                    게임 보기 →
-                  </Link>
-                ) : (
-                  <span className="muted">
-                    이미 등록되어 있으며 원본 조회 권한은 별도로 적용됩니다.
-                  </span>
-                ))}
+              {(state.kind === "succeeded" || state.kind === "duplicate") && (
+                <Link href={`/games/${encodeURIComponent(state.gameId)}`}>
+                  게임 보기 →
+                </Link>
+              )}
               {state.kind === "unknown" && (
                 <p>
-                  <Link
-                    href={
-                      target
-                        ? `/tournaments/${target.context.tournamentId}/games?kind=${target.context.kind}&visibility=${target.context.kind === "official" ? "pending" : "active"}`
-                        : "/games"
-                    }
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
+                  <Link href="/games" target="_blank" rel="noopener noreferrer">
                     경기 목록 확인 (새 탭)
                   </Link>{" "}
                   · 확인 후 다시 선택하면 예약 횟수가 추가로 사용될 수 있습니다.
@@ -210,15 +183,6 @@ export default function UploadForm({ target }: { target?: UploadTarget } = {}) {
             </li>
           ))}
         </ol>
-      )}
-      {target && contextError && (
-        <p className="form-error">
-          <a href={`/tournaments/${target.context.tournamentId}/upload`}>
-            경기 정보 수정
-          </a>
-          을 눌러 팀·날짜를 확인한 뒤 파일을 다시 선택하세요. 현재 목록과 결과는
-          이동하면 사라집니다.
-        </p>
       )}
       {(canRetry || canContinue) && (
         <div className="stack">
@@ -252,20 +216,8 @@ export default function UploadForm({ target }: { target?: UploadTarget } = {}) {
       )}
       {needsLogin && (
         <p>
-          <Link
-            href={{
-              pathname: "/login",
-              query: {
-                redirectTo: target
-                  ? `/tournaments/${target.context.tournamentId}/upload`
-                  : "/upload",
-              },
-            }}
-          >
-            다시 로그인
-          </Link>
-          하면 현재 선택 목록과 결과는 사라집니다. 먼저 완료된 결과를
-          확인하세요.
+          <Link href="/login?redirectTo=%2Fupload">다시 로그인</Link>하면 현재
+          선택 목록과 결과는 사라집니다. 먼저 완료된 결과를 확인하세요.
         </p>
       )}
     </section>

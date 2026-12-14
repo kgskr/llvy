@@ -144,7 +144,7 @@ describe("keyboard selection and search navigation", () => {
     const href = nicknameSearchHref("javascript:alert(1)#한 글");
     expect(href.startsWith("/search?")).toBe(true);
     expect(
-      new URL(href, "https://llvy.invalid").searchParams.get("nickname"),
+      new URL(href, "https://replay.invalid").searchParams.get("nickname"),
     ).toBe("javascript:alert(1)#한 글");
   });
 });

@@ -13,7 +13,7 @@
 - Node.js 24.21.0과 26.5.0, 설치된 Next.js 16.3.8 및 @vercel/blob 2.5.0 기준 타입·lint·production build·형식 검사.
 - PGlite 기반 새 desktop integration 17개: PKCE/코드 소비, 역할·기기 격리, refresh 회전/재사용, 5개 한도와 교체, 비활성화 중 해제, 영구 회수, 웹 공유 예산/rollback, 8일차 tombstone, HEAD 404와 장애 구분, 신규/duplicate 결과와 pending 정리 후 조회, finalizer/claim 실패, HTTP 크기/쿠키 격리.
 - 전체 회귀: `VITEST_MAX_WORKERS=2 npm run check`. 테스트는 870개 통과, 80개 생략이며 실환경 조건이 없는 검사는 별도로 남겼다.
-- 실제 localhost PostgreSQL 17: `LLVY_POSTGRES_TEST_URL`을 disposable `llvy_auth_test`로 지정하고 `npm run test:auth-postgres`, 20개 통과. 새 desktop 경쟁 8개와 기존 권한/캐시 경쟁 12개를 포함한다. 동일 code/refresh/멱등 키 경쟁, 마지막 공유 한도, 반대 budget 순서, 감사 실패 rollback, unique 경합 duplicate finalizer 성공·실패, 최종 commit과 기기 회수 경쟁을 확인했다.
+- 실제 localhost PostgreSQL 17: `REPLAY_POSTGRES_TEST_URL`을 disposable `replay_auth_test`로 지정하고 `npm run test:auth-postgres`, 20개 통과. 새 desktop 경쟁 8개와 기존 권한/캐시 경쟁 12개를 포함한다. 동일 code/refresh/멱등 키 경쟁, 마지막 공유 한도, 반대 budget 순서, 감사 실패 rollback, unique 경합 duplicate finalizer 성공·실패, 최종 commit과 기기 회수 경쟁을 확인했다.
 - `node scripts/test-desktop-migration.mjs`: 같은 localhost 테스트 설정으로 별도 임시 DB를 만들고 migration 0009의 transaction rollback, 기존 browser session·pending·game 보존과 기본값을 검사한 뒤 임시 DB를 삭제한다.
 - OpenSpec strict 30개와 공백 검사. schema·HTTP·서버 검증은 앱/Windows 실행 증거와 분리한다.
 
@@ -25,7 +25,7 @@
 
 실제 Blob public/private 서명 PUT·헤더/경로/크기/만료/overwrite 거부와 실제 Discord·ROFL staging 흐름은 미수행이다. SDK 소스·타입 기반 descriptor를 실제 provider 검증 완료로 표시하지 않는다. 실제 replay fixture를 사용하는 환경 의존 검사도 별도로 필요하다.
 
-모든 serving deployment 차단·owner 변경/rollback·구 토큰 거부 절차, 스테이징 한도/회수/고아 객체 정리와 Windows 일반 사용자 전체 흐름을 검증해야 한다. 서버 change를 아카이브하거나 운영 활성화하지 않았다. [운영 순서](../desktop-uploader.md)와 [앱 검증](../../../llvy-uploader/docs/validation/2026-10-18-server-integration.md)을 참고한다.
+모든 serving deployment 차단·owner 변경/rollback·구 토큰 거부 절차, 스테이징 한도/회수/고아 객체 정리와 Windows 일반 사용자 전체 흐름을 검증해야 한다. 서버 change를 아카이브하거나 운영 활성화하지 않았다. [운영 순서](../desktop-uploader.md)와 앱 검증의 `docs/validation/2026-10-18-server-integration.md`을 참고한다.
 
 ## 2026-10-19 인증 목록과 만료 요청 회귀 검사
 

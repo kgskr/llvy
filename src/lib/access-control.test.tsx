@@ -37,7 +37,7 @@ vi.mock("server-only", () => ({}));
 vi.mock("next/headers", () => ({
   cookies: async () => ({
     get: (name: string) =>
-      name === "llvy_session" && mocks.token
+      name === "replay_session" && mocks.token
         ? { value: mocks.token }
         : undefined,
     set: mocks.setCookie,

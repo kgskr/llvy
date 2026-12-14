@@ -1,8 +1,8 @@
-LLVY license scope
-==================
+Project license scope
+=====================
 
 The software offered under the PolyForm Noncommercial License 1.0.0
-below is LLVY's own source code and documentation, only to the extent
+below is the project's own source code and documentation, only to the extent
 that the project contributors hold rights they can license.
 
 The following are excluded from this grant:
@@ -14,15 +14,12 @@ The following are excluded from this grant:
 - Discord trademarks and brand assets, including the official symbol
   embedded in src/app/login/login-form.tsx. Discord's brand guidelines
   remain separate from this license.
-- src/assets/lolive-young.jpeg, an AI-generated banner supplied by a
-  club member for use by LLVY. No permission for third-party reuse,
-  modification, or redistribution of that image is granted here.
 
 See THIRD_PARTY_NOTICES.md for sources and notices. This license grants
 no rights that the contributors do not hold and asserts no exclusive
 rights over elements that are not protected by applicable law.
 
-Required Notice: LLVY (https://github.com/kgskr/llvy)
+Required Notice: Replay management project contributors
 
 The unmodified PolyForm Noncommercial License 1.0.0 follows.
 

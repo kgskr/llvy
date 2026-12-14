@@ -8,7 +8,7 @@ import { authorizationUrl } from "@/lib/discord";
 import { getBotConfig } from "@/lib/discord-config";
 import { sanitizeRedirect } from "@/lib/redirect";
 
-export const LOGIN_ATTEMPT_COOKIE = "llvy_oauth_binding";
+export const LOGIN_ATTEMPT_COOKIE = "replay_oauth_binding";
 export const LOGIN_ATTEMPT_SECONDS = 600;
 const EXPIRED_ATTEMPTS_PER_START = 20;
 export async function createLoginAttempt(redirectTo: string) {

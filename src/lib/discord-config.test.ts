@@ -33,9 +33,9 @@ it("allows explicit development localhost but requires production HTTPS", () => 
   expect(getOAuthConfig).toThrow(AuthConfigurationError);
   vi.stubEnv(
     "DISCORD_REDIRECT_URI",
-    "https://llvy.example/api/auth/discord/callback",
+    "https://replay.example/api/auth/discord/callback",
   );
-  expect(getOAuthConfig().origin).toBe("https://llvy.example");
+  expect(getOAuthConfig().origin).toBe("https://replay.example");
 });
 it("keeps local authority independent of invalid provider configuration", () => {
   vi.stubEnv("DISCORD_BOT_TOKEN", "bad\r\nheader");

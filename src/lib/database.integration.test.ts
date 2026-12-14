@@ -35,7 +35,7 @@ vi.mock("@/db", async () => ({ db: (await import("@/test/database")).db }));
 vi.mock("next/headers", () => ({
   cookies: async () => ({
     get: (name: string) =>
-      name === "llvy_session" && mocks.token
+      name === "replay_session" && mocks.token
         ? { value: mocks.token }
         : undefined,
   }),

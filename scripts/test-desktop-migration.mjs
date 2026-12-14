@@ -3,26 +3,26 @@ import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 const { Pool } = pg;
 import { readdir, readFile } from "node:fs/promises";
-const url = process.env.LLVY_POSTGRES_TEST_URL;
+const url = process.env.REPLAY_POSTGRES_TEST_URL;
 const parsed = new URL(url);
 if (
   !["postgres:", "postgresql:"].includes(parsed.protocol) ||
   parsed.hostname !== "127.0.0.1" ||
-  parsed.pathname !== "/llvy_auth_test" ||
+  parsed.pathname !== "/replay_auth_test" ||
   parsed.search ||
   parsed.hash
 )
-  throw Error("Requires disposable localhost llvy_auth_test");
+  throw Error("Requires disposable localhost replay_auth_test");
 const root = fileURLToPath(new URL("../drizzle", import.meta.url));
 const admin = new Pool({ connectionString: url });
-const database = "llvy_migration_" + randomUUID().replaceAll("-", "");
+const database = "replay_migration_" + randomUUID().replaceAll("-", "");
 let test,
   created = false;
 try {
   await admin.query("CREATE DATABASE " + database);
   created = true;
   test = new Pool({
-    connectionString: url.replace("/llvy_auth_test", "/" + database),
+    connectionString: url.replace("/replay_auth_test", "/" + database),
     max: 1,
   });
   const files = (await readdir(root))

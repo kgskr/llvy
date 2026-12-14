@@ -23,15 +23,9 @@ import {
 import { matchesUploadActor } from "@/lib/upload-actor";
 import { RoflParseError } from "@/lib/rofl/parser";
 import { getSession } from "@/lib/session";
-import {
-  replayOwnerByBlob,
-  ReplayContextConflict,
-} from "@/lib/replay-ownership";
-import { ingestTournamentReplay } from "@/lib/tournament-ingest";
-import { tournamentUploadResult } from "@/lib/tournament-games";
+import { replayOwnerByBlob } from "@/lib/replay-ownership";
 import { isReplaySubmissionUnavailable } from "@/lib/replay-policy";
 import { replayUnavailableResponse } from "@/lib/replay-unavailable-response";
-import { TournamentInputError } from "@/lib/tournament-input";
 
 type ProcessBody = {
   uploadId?: unknown;
@@ -139,7 +133,6 @@ async function failUpload(
 
 export async function processWebReplay(
   request: Request,
-  tournamentId?: string,
 ): Promise<NextResponse> {
   // Independent auth check (defense-in-depth beyond the proxy).
   let session: Awaited<ReturnType<typeof getSession>>;
@@ -212,11 +205,6 @@ export async function processWebReplay(
   }
   if (!matchesUploadActor(pending, session))
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  if ((pending?.tournamentContext?.tournamentId ?? undefined) !== tournamentId)
-    return NextResponse.json(
-      { error: "Upload destination does not match the reservation." },
-      { status: 409 },
-    );
   // The claim establishes this exact object. Drop query/fragment aliases at
   // the boundary so every later read, delete and persisted URL is canonical.
   const boundBlobUrl = `${store.origin}/${pending!.pathname}`;
@@ -330,12 +318,7 @@ export async function processWebReplay(
       actor: session,
       uploadId,
     };
-    result = pending?.tournamentContext
-      ? await ingestTournamentReplay({
-          ...input,
-          context: pending.tournamentContext,
-        })
-      : await ingestReplay(input);
+    result = await ingestReplay(input);
   } catch (error) {
     if (isReplaySubmissionUnavailable(error)) {
       try {
@@ -347,32 +330,6 @@ export async function processWebReplay(
       return NextResponse.json(
         { error: "Failed to release the paused upload." },
         { status: 500 },
-      );
-    }
-    if (
-      error instanceof ReplayContextConflict ||
-      error instanceof TournamentInputError
-    ) {
-      await deleteBoundBlobQuietly(boundBlobUrl, store.token);
-      await failUpload(
-        uploadId,
-        nonce,
-        session,
-        error instanceof ReplayContextConflict
-          ? "replay_context_conflict"
-          : "tournament_context_invalid",
-        originalFilename,
-        createHash("sha256").update(bytes).digest("hex"),
-      );
-      return NextResponse.json(
-        {
-          error: error.message,
-          code:
-            error instanceof ReplayContextConflict
-              ? "replay_context_conflict"
-              : "tournament_context_invalid",
-        },
-        { status: 409 },
       );
     }
     if (error instanceof RoflParseError) {
@@ -424,9 +381,5 @@ export async function processWebReplay(
     await deleteBoundBlobQuietly(boundBlobUrl, store.token);
   }
   await finishPendingUploadQuietly(uploadId, "processed");
-  return NextResponse.json(
-    tournamentId
-      ? await tournamentUploadResult(session, result, uploadId)
-      : result,
-  );
+  return NextResponse.json(result);
 }

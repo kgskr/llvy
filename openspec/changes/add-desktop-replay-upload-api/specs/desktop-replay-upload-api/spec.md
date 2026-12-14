@@ -56,14 +56,14 @@ Reservation SHALL lock current actor authority and serialize originating-device 
 
 ### Requirement: Go uploads directly with exact short-lived Blob authority
 
-The server SHALL issue a presigned PUT URL using the supported Blob SDK for exactly the pending reservation's configured store and pathname. It SHALL constrain the operation to PUT, expiry to the earlier of five minutes or reservation expiry, type to `application/octet-stream`, size to at most 64 MiB, and disable overwrites and random suffixes. The client SHALL stream file bytes directly to Blob using standard HTTP without forwarding its LLVY bearer or following credential-bearing redirects. Serverless application endpoints SHALL not receive replay bodies. Signing material and the store read/write token SHALL remain server-only.
+The server SHALL issue a presigned PUT URL using the supported Blob SDK for exactly the pending reservation's configured store and pathname. It SHALL constrain the operation to PUT, expiry to the earlier of five minutes or reservation expiry, type to `application/octet-stream`, size to at most 64 MiB, and disable overwrites and random suffixes. The client SHALL stream file bytes directly to Blob using standard HTTP without forwarding its application bearer or following credential-bearing redirects. Serverless application endpoints SHALL not receive replay bodies. Signing material and the store read/write token SHALL remain server-only.
 
 The transfer response SHALL include `uploadUrl`, `method: PUT`, `headers: Record<string, string>` and `expiresAt`. A version-pinned server adapter SHALL supply the headers verified for the configured store; the client SHALL NOT hardcode Blob API versions or store identifiers. Shared fixtures SHALL define permitted headers and values from the real PUT spike, including public/private access. The client SHALL reject unrecognized or case-insensitively duplicated header names, CR/LF values and attempts to supply Authorization, Cookie, Host, hop-by-hop or framing headers. Content length SHALL come from the verified file size. Both sides SHALL allowlist the transfer HTTPS endpoint separately from the configured object's exact origin/path. A Control API transfer URL SHALL NOT be mistaken for a stored-object URL. Header-allowlist changes SHALL preserve supported-client compatibility.
 
 #### Scenario: Malicious path or oversized body
 
 - **WHEN** an app alters the authorized pathname, changes the signed operation or exceeds the permitted size
-- **THEN** the storage authorization rejects the request and LLVY does not process an unrelated object
+- **THEN** the storage authorization rejects the request and application does not process an unrelated object
 
 #### Scenario: Private configured store
 
@@ -78,7 +78,7 @@ The transfer response SHALL include `uploadUrl`, `method: PUT`, `headers: Record
 #### Scenario: Transfer descriptor contains a forbidden header
 
 - **WHEN** a descriptor attempts to set Authorization, Cookie, Host or an unknown header
-- **THEN** the client rejects it before sending replay bytes or LLVY credentials
+- **THEN** the client rejects it before sending replay bytes or application credentials
 
 #### Scenario: Device is revoked after transfer authorization
 
@@ -169,7 +169,7 @@ Desktop API support SHALL operate without a Cloudflare Worker deployment, Worker
 #### Scenario: Only desktop support is enabled
 
 - **WHEN** desktop support is configured and enabled while Worker integration is absent or disabled
-- **THEN** authorized desktop operations use LLVY and the configured Blob store without requiring Worker or QStash resources
+- **THEN** authorized desktop operations use application and the configured Blob store without requiring Worker or QStash resources
 
 ### Requirement: Quota retry delays reflect the rejecting window
 

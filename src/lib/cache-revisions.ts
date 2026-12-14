@@ -12,7 +12,6 @@ export type CacheScope =
   | "game-list"
   | "history"
   | "riot-eligibility"
-  | "tournaments"
   | `game:${string}`;
 
 /** Called last in a transaction, after all business/authority locks. */

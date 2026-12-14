@@ -83,7 +83,7 @@ export async function GET(request: NextRequest) {
       return fail("membership");
     }
     const session = await completeDiscordLogin(user, check);
-    const path = new URL(attempt.redirectTo, "https://llvy.invalid").pathname;
+    const path = new URL(attempt.redirectTo, "https://replay.invalid").pathname;
     const destination =
       (!canManage(session.role) && isAdminPath(path)) ||
       (!canUpload(session.role) && path === "/upload") ||

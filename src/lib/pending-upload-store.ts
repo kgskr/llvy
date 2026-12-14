@@ -13,10 +13,8 @@ import {
   consumeRequestBudgetsInTx,
   BudgetExceeded,
 } from "@/lib/request-budget";
-import type { TournamentReplayContext } from "@/lib/tournament-replay-input";
 import { matchesUploadActor } from "@/lib/upload-actor";
 import { lockReplayPolicy } from "@/lib/replay-policy";
-import { lockReplayContext } from "@/lib/tournament-replay-context";
 
 export type CreatedPendingUpload = {
   uploadId: string;
@@ -31,14 +29,12 @@ export async function createPendingUpload(
   _sessionToken: string,
   actor: Actor,
   originalFilename?: string,
-  tournamentContext?: TournamentReplayContext,
 ): Promise<CreatedPendingUpload> {
   const uploadId = crypto.randomUUID();
   const nonce = generateNonce();
   const pathname = replayPathname(uploadId);
   await withUploadTransaction(actor, async (tx) => {
-    if (tournamentContext) await lockReplayContext(tx, tournamentContext);
-    else await lockReplayPolicy(tx);
+    await lockReplayPolicy(tx);
     await consumeRequestBudgetsInTx(tx, [
       {
         key: budgetKey("upload:account", actor.accountId),
@@ -56,7 +52,6 @@ export async function createPendingUpload(
       id: uploadId,
       nonceHash: hashNonce(nonce),
       pathname,
-      tournamentContext: tournamentContext ?? null,
       actorRole: actor.role,
       actorAccountId: actor.accountId,
       actorDiscordUserId: actor.discordUserId,
@@ -74,12 +69,6 @@ export async function createPendingUpload(
       after: {
         channel: "browser",
         originalFilename,
-        ...(tournamentContext
-          ? {
-              gameDomain: "tournament",
-              tournamentId: tournamentContext.tournamentId,
-            }
-          : {}),
       },
     });
   }).catch((error: unknown) => {
@@ -171,8 +160,7 @@ export async function releasePausedUpload(
       row.state !== "processing" ||
       row.blobUrl !== blobUrl ||
       row.nonceHash !== hashNonce(nonce) ||
-      !matchesUploadActor(row, actor) ||
-      row.tournamentResult
+      !matchesUploadActor(row, actor)
     )
       return false;
     await tx

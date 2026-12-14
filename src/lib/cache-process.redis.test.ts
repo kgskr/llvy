@@ -15,7 +15,7 @@ import {
   it,
 } from "vitest";
 
-const url = process.env.LLVY_REDIS_TEST_URL;
+const url = process.env.REPLAY_REDIS_TEST_URL;
 describe.skipIf(!url)("index leases across independent Node processes", () => {
   let directory: string;
   let bundle: string;
@@ -26,7 +26,7 @@ describe.skipIf(!url)("index leases across independent Node processes", () => {
     if (new URL(url!).hostname !== "127.0.0.1")
       throw new Error("Local disposable Redis required");
     redis = new Redis(url!);
-    directory = await mkdtemp(join(tmpdir(), "llvy-cache-workers-"));
+    directory = await mkdtemp(join(tmpdir(), "replay-cache-workers-"));
     bundle = join(directory, "worker.cjs");
     const empty = join(directory, "server-only.cjs");
     await writeFile(empty, "module.exports = {};");
@@ -41,7 +41,7 @@ describe.skipIf(!url)("index leases across independent Node processes", () => {
     });
   }, 20000);
   beforeEach(() => {
-    prefix = `llvy-process:${randomUUID()}`;
+    prefix = `replay-process:${randomUUID()}`;
   });
   afterEach(async () => {
     for (const worker of workers.splice(0)) {

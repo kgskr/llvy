@@ -1,6 +1,6 @@
 ## Context
 
-기존 혼합 계획에서 서버 범위를 분리한 활성 설계다. 서버 API·기기 바인딩·DB 마이그레이션을 로컬 구현했으며 운영 적용과 외부 서비스 검증은 남아 있다. [앱 설계](../../../../llvy-uploader/openspec/changes/add-go-windows-replay-uploader/design.md)는 Go UI·파일·로컬 자격 증명·Windows 릴리스를 담당한다. 아래 클라이언트 관찰 동작은 서버 공개 계약의 요구이며 이 저장소에서 앱을 구현한다는 뜻이 아니다.
+기존 혼합 계획에서 서버 범위를 분리한 활성 설계다. 서버 API·기기 바인딩·DB 마이그레이션을 로컬 구현했으며 운영 적용과 외부 서비스 검증은 남아 있다. 앱 설계의 `openspec/changes/add-go-windows-replay-uploader/design.md`는 Go UI·파일·로컬 자격 증명·Windows 릴리스를 담당한다. 아래 클라이언트 관찰 동작은 서버 공개 계약의 요구이며 이 저장소에서 앱을 구현한다는 뜻이 아니다.
 
 현재 서버는 `/api/uploads`에서 예약과 nonce를 발급하고, `/api/blob/upload`에서 제한된 Blob 토큰을 발급한 뒤 `/api/process`에서 검증·파싱·저장한다. 브라우저 세션 쿠키와 현재 DB 계정/업로더·관리자 grant/오너 설정으로 권한을 판단한다. 업로드는 업로더·관리자·오너에게 허용되며 한 파일은 64 MiB 이하, 예약은 30분, 현재 로컬 구현의 예약 한도는 계정별 30회·전체 50회/24시간이다. 실제 한도 키는 세션이 아닌 `upload:account`와 `upload:global`이다. 계정 한도 30회 상향의 검증과 명세 동기화는 [웹 다중 업로드 변경](../add-web-multi-replay-upload/proposal.md)의 공통 예산 델타를 따른다.
 
@@ -16,22 +16,22 @@
 
 ### 저장소와 계약 소유권
 
-LLVY는 서버 코드·DB·브라우저 승인과 desktop-v1 계약 원본을 소유한다. 앱은 형제 `llvy-uploader`의 독립 Go 저장소이며, 일반 빌드에서 서로의 체크아웃을 요구하지 않는다. Windows CI와 exe 릴리스는 앱 저장소에서 수행하므로 LLVY에 client-only 경로 필터를 추가하지 않는다.
+서비스는 서버 코드·DB·브라우저 승인과 desktop-v1 계약 원본을 소유한다. 앱은 형제 `uploader`의 독립 Go 저장소이며, 일반 빌드에서 서로의 체크아웃을 요구하지 않는다. Windows CI와 exe 릴리스는 앱 저장소에서 수행하므로 서비스에 client-only 경로 필터를 추가하지 않는다.
 
 [계약 정책](../../../contracts/desktop-v1/README.md)에 따라 스키마·비밀 없는 fixture를 서버에서 관리하고 앱은 원본 commit·체크섬이 고정된 사본을 소비한다. 호환 서버 배포 후 앱을 릴리스하며 기존 exe의 v1 응답 의미를 유지한다. 기기 기능 기본 false와 웹 독립 실행을 유지하고 Worker/QStash 없이 데스크톱 업로드가 동작하도록 구현한다.
 
 ### 기존 웹 로그인에서 명시적으로 앱 권한을 위임한다
 
-앱은 public client이며 공용 비밀키를 갖지 않는다. 제품의 서버 origin은 빌드 설정으로 고정한 HTTPS LLVY origin이다. 개발용 origin은 별도 개발 빌드에서만 설정하고, 제품 UI에 임의 서버 URL 입력을 두지 않는다.
+앱은 public client이며 공용 비밀키를 갖지 않는다. 제품의 서버 origin은 빌드 설정으로 고정한 HTTPS 서비스 origin이다. 개발용 origin은 별도 개발 빌드에서만 설정하고, 제품 UI에 임의 서버 URL 입력을 두지 않는다.
 
 1. 앱이 `127.0.0.1:0`에 먼저 bind하여 임시 포트를 확보하고 무작위 state와 PKCE verifier/S256 challenge를 생성한다.
-2. `POST /api/desktop/v1/auth/requests`가 고정 client ID, challenge, state, `http://127.0.0.1:<port>/callback`, 로그인 유지 여부를 검증하여 10분짜리 연결 요청과 LLVY 내부 승인 URL을 만든다. 임의 host/path/userinfo/fragment/중복 query는 허용하지 않는다. transient/persistent 모드는 요청에 고정하고 교환 시 변경할 수 없다.
+2. `POST /api/desktop/v1/auth/requests`가 고정 client ID, challenge, state, `http://127.0.0.1:<port>/callback`, 로그인 유지 여부를 검증하여 10분짜리 연결 요청과 서비스 내부 승인 URL을 만든다. 임의 host/path/userinfo/fragment/중복 query는 허용하지 않는다. transient/persistent 모드는 요청에 고정하고 교환 시 변경할 수 없다.
 3. 기본 브라우저로 `/desktop/connect?request=<opaque-id>`를 연다. 미로그인 사용자는 기존 `/login`과 Discord 콜백을 거쳐 같은 내부 페이지로 돌아온다. 기존 Discord redirect URI와 OAuth scope는 유지한다.
 4. 페이지에 계정·업로드 범위·앱 이름·연결 모드/수명을 표시한다. GET으로 승인하지 않고, origin/CSRF 검증을 거친 `연결 허용` POST에서 현재 업로더/관리자/오너 및 활성 브라우저 세션을 재검증한다. 기기 한도가 찼으면 본인의 기존 임시 연결 하나를 명시적으로 선택해 교체할 수 있다. 선택한 session ID는 승인 요청에 바인딩한다. 거절/만료/회수는 앱 연결을 생성하지 않는다.
 5. 서버가 60초짜리 일회용 코드를 발급하여 등록된 loopback 주소로 code/state만 돌려준다. 앱은 Host/path/state와 callback 구조를 검증하고 제한 시간 후 listener를 닫는다.
 6. `POST /api/desktop/v1/auth/token`은 code, 원래 client/redirect URI, PKCE verifier를 검증하고 단 한 번 원자적으로 소비하여 기기 세션과 토큰을 발급한다. 승인과 교환 사이 권한 회수도 거부한다. 교체 승인이 있으면 같은 계정의 활성 transient 세션임을 재검증한 뒤 기존 연결 회수와 신규 발급/한도 검사·감사를 계정 잠금 아래 같은 transaction으로 수행한다. 교환 실패 시 기존 연결도 유지한다.
 
-이것은 LLVY가 발급하는 앱 인증이며 Discord 토큰을 exe로 전달하거나 Discord가 PKCE/loopback을 직접 처리한다고 가정하지 않는다. 이미 유효한 브라우저 세션의 승인은 새 Discord 로그인 없이 가능하다. 새 웹 로그인 자체의 guild 가입 확인은 유지한다.
+이것은 서비스가 발급하는 앱 인증이며 Discord 토큰을 exe로 전달하거나 Discord가 PKCE/loopback을 직접 처리한다고 가정하지 않는다. 이미 유효한 브라우저 세션의 승인은 새 Discord 로그인 없이 가능하다. 새 웹 로그인 자체의 guild 가입 확인은 유지한다.
 
 연결 시작/교환은 trusted ingress identity와 PostgreSQL 공유 예산을 적용한다. 초기 제한은 시작·코드 교환 합계 IP별 10회/분·전체 100회/분이며 갱신은 별도 기기/IP/global 예산을 둔다. 만료 요청/코드는 생성 시 bounded cleanup과 maintenance로 회수한다. 두 모드의 활성 기기 세션 합계는 계정당 5개로 제한하고 만료/회수된 세션은 제외한다. 초과 시 임시 연결 교체 또는 기존 연결 해제를 안내하며 오래된 연결을 자동 회수하지 않는다.
 
@@ -71,7 +71,7 @@ Windows의 로그인 유지·DPAPI·단일 인스턴스와 로컬 비밀 삭제�
 
 설치된 `@vercel/blob` 2.5.0은 `issueSignedToken`과 `presignUrl`을 공개 export하고 정확한 pathname, operation, 만료, 크기, content type, overwrite 조건을 지원한다. 서버가 `operations: ['put']`와 정확한 예약 경로로 서명 URL을 만들고 Go는 raw HTTP PUT으로 파일을 보낸다. 서명 키/전체 저장소 토큰은 서버에만 둔다. Go에서 JS SDK의 내부 요청 규약을 복제하지 않도록 transfer 응답은 `{uploadUrl, method: 'PUT', headers: Record<string, string>, expiresAt}`로 정의한다. 서버의 버전 고정 Blob adapter가 URL과 필요한 헤더 값을 책임지고 Go는 검증한 HTTP 전송 지시를 적용한다.
 
-전송 승인 수명은 `min(현재 시각 + 5분, 예약 만료)`로 제한하고, `application/octet-stream`, 64 MiB 상한, `allowOverwrite=false`, `addRandomSuffix=false`를 강제한다. public/private는 현재 서버의 Blob store 설정을 따른다. 제품에서 임의 리다이렉트를 따라가지 않고 LLVY bearer를 Blob 요청에 첨부하지 않는다. 서명 URL의 query도 자격 증명이므로 진단에서 지운다.
+전송 승인 수명은 `min(현재 시각 + 5분, 예약 만료)`로 제한하고, `application/octet-stream`, 64 MiB 상한, `allowOverwrite=false`, `addRandomSuffix=false`를 강제한다. public/private는 현재 서버의 Blob store 설정을 따른다. 제품에서 임의 리다이렉트를 따라가지 않고 서비스 bearer를 Blob 요청에 첨부하지 않는다. 서명 URL의 query도 자격 증명이므로 진단에서 지운다.
 
 전송 요청 URL과 저장 객체 URL은 별도 검증 대상이다. 현재 `buildPresignedPutUrl`은 `https://vercel.com/api/blob/` Control API에 pathname/서명 query를 넣으며, 이 URL을 `*.blob.vercel-storage.com` 객체 URL로 검사하지 않는다. 서버와 앱은 제품 전송 endpoint의 HTTPS host/path allowlist를 확인한다. PUT 응답에 포함된 객체 URL은 configured store의 정확한 origin/path에 속해야 하며, process는 이 응답에 의존하지 않고 예약에서 URL을 도출한다.
 
@@ -125,7 +125,7 @@ reservation nonce는 DB에 hash만 남긴다. 응답 유실 복구를 위해 서
 
 ### 검증 책임
 
-서버 단위·계약·기존 웹 회귀와 `npm run check`, 실제 PostgreSQL 다중 연결 검증은 LLVY에서 실행한다. 앱은 별도 저장소에서 고정 계약의 Go·Windows 검사를 실행한다. 실제 브라우저 승인→Go→Blob→ROFL 저장·중복·회수의 공동 스테이징 검증은 두 계획의 완료 조건이며, 상대 저장소의 필요한 결과를 commit/계약 버전과 함께 기록한다.
+서버 단위·계약·기존 웹 회귀와 `npm run check`, 실제 PostgreSQL 다중 연결 검증은 서비스에서 실행한다. 앱은 별도 저장소에서 고정 계약의 Go·Windows 검사를 실행한다. 실제 브라우저 승인→Go→Blob→ROFL 저장·중복·회수의 공동 스테이징 검증은 두 계획의 완료 조건이며, 상대 저장소의 필요한 결과를 commit/계약 버전과 함께 기록한다.
 
 ## Risks / Trade-offs
 
@@ -171,7 +171,7 @@ reservation nonce는 DB에 hash만 남긴다. 응답 유실 복구를 위해 서
 
 ## 로컬 구현 근거 (2026-10-18)
 
-`src/lib/desktop/`와 API/브라우저 경로, migration 0009를 구현했다. 제품 앱의 origin은 앱 빌드의 `LLVY_SERVER_ORIGIN`으로 지정한다. 고정 JSON의 `productOrigin`은 당시 계약 메타데이터이며 실행 주소 기본값이 아니다. @vercel/blob 2.5.0의 서명 전송은 `https://vercel.com/api/blob/`를 사용하며 후보 descriptor를 `contracts/desktop-v1/`에 기록했다. 실제 PUT spike는 남아 있으므로 헤더 계약과 릴리스는 미확정이다. 기본 false를 유지하고 실제 환경 검증 전 change를 아카이브하지 않는다.
+`src/lib/desktop/`와 API/브라우저 경로, migration 0009를 구현했다. 제품 앱의 origin은 앱 빌드의 `REPLAY_SERVER_ORIGIN`으로 지정한다. 고정 JSON의 `productOrigin`은 예시용 메타데이터이며 실행 주소 기본값이 아니다. @vercel/blob 2.5.0의 서명 전송은 `https://vercel.com/api/blob/`를 사용하며 후보 descriptor를 `contracts/desktop-v1/`에 기록했다. 실제 PUT spike는 남아 있으므로 헤더 계약과 릴리스는 미확정이다. 기본 false를 유지하고 실제 환경 검증 전 change를 아카이브하지 않는다.
 
 ## 복구 경계 보완
 

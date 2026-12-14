@@ -231,20 +231,10 @@ export async function reconcileExpiredUploads(): Promise<{
               ? {
                   ...fileIdentity,
                   gameId: game.id,
-                  gameDomain: game.domain,
-                  ...(game.tournamentId
-                    ? { tournamentId: game.tournamentId }
-                    : {}),
                   reason: "reconciled_commit",
                 }
               : {
                   ...fileIdentity,
-                  ...(claimedRow.tournamentContext
-                    ? {
-                        gameDomain: "tournament",
-                        tournamentId: claimedRow.tournamentContext.tournamentId,
-                      }
-                    : {}),
                   reason:
                     claimedRow.auditMetadata?.failure?.reason ??
                     job?.errorCode ??

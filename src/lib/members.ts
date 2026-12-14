@@ -1,9 +1,9 @@
 import "server-only";
 
-import { asc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
 
 import { db } from "@/db";
-import { members, riotAccounts } from "@/db/schema";
+import { gameParticipants, games, members, riotAccounts } from "@/db/schema";
 
 export type MemberWithAccounts = {
   id: string;
@@ -17,9 +17,6 @@ export type UnlinkedAccount = {
   gameName: string;
   tagLine: string;
   gameCount: number;
-  inhouseCount: number;
-  officialCount: number;
-  scrimCount: number;
 };
 
 /** All members with their linked Riot accounts, ordered by name. */
@@ -85,23 +82,34 @@ export async function listUnlinkedAccounts(
   limit?: number,
   offset = 0,
 ): Promise<UnlinkedAccount[]> {
-  const pagination =
-    limit === undefined
-      ? sql``
-      : sql`limit ${Number.isSafeInteger(limit) ? Math.min(100, Math.max(1, limit)) : 10} offset ${Number.isSafeInteger(offset) ? Math.max(0, offset) : 0}`;
-  const result = await db.execute(sql`
-    with appearances as (
-      select p.riot_account_id as account_id, 'inhouse' as kind from game_participants p join games g on g.id=p.game_id where g.excluded_at is null
-      union all
-      select p.riot_account_id, g.kind from tournament_game_participants p join tournament_games g on g.id=p.game_id where g.excluded_at is null
+  const query = db
+    .select({
+      id: riotAccounts.id,
+      gameName: riotAccounts.gameName,
+      tagLine: riotAccounts.tagLine,
+      gameCount: sql<number>`count(${gameParticipants.id})::int`,
+    })
+    .from(riotAccounts)
+    .innerJoin(
+      gameParticipants,
+      eq(gameParticipants.riotAccountId, riotAccounts.id),
     )
-    select a.id, a.game_name as "gameName", a.tag_line as "tagLine", count(*)::int as "gameCount",
-      count(*) filter (where p.kind='inhouse')::int as "inhouseCount",
-      count(*) filter (where p.kind='official')::int as "officialCount",
-      count(*) filter (where p.kind='scrim')::int as "scrimCount"
-    from riot_accounts a join appearances p on p.account_id=a.id
-    where a.member_id is null group by a.id order by count(*) desc, a.game_name, a.id ${pagination}`);
-  return result.rows as UnlinkedAccount[];
+    .innerJoin(games, eq(games.id, gameParticipants.gameId))
+    .where(and(isNull(riotAccounts.memberId), isNull(games.excludedAt)))
+    .groupBy(riotAccounts.id)
+    .orderBy(
+      desc(sql`count(${gameParticipants.id})`),
+      asc(riotAccounts.gameName),
+      asc(riotAccounts.id),
+    )
+    .$dynamic();
+  if (limit !== undefined)
+    query
+      .limit(
+        Number.isSafeInteger(limit) ? Math.min(100, Math.max(1, limit)) : 10,
+      )
+      .offset(Number.isSafeInteger(offset) ? Math.max(0, offset) : 0);
+  return query;
 }
 
 export async function countMembers(): Promise<number> {
@@ -121,9 +129,14 @@ export async function listMemberOptions(): Promise<
 }
 
 export async function countUnlinkedAccounts(): Promise<number> {
-  const result = await db.execute(sql`
-    select count(*)::int as total from riot_accounts a where a.member_id is null and (
-      exists (select 1 from game_participants p join games g on g.id=p.game_id where p.riot_account_id=a.id and g.excluded_at is null)
-      or exists (select 1 from tournament_game_participants p join tournament_games g on g.id=p.game_id where p.riot_account_id=a.id and g.excluded_at is null))`);
-  return Number(result.rows[0]?.total ?? 0);
+  const [row] = await db
+    .select({ total: sql<number>`count(distinct ${riotAccounts.id})::int` })
+    .from(riotAccounts)
+    .innerJoin(
+      gameParticipants,
+      eq(gameParticipants.riotAccountId, riotAccounts.id),
+    )
+    .innerJoin(games, eq(games.id, gameParticipants.gameId))
+    .where(and(isNull(riotAccounts.memberId), isNull(games.excludedAt)));
+  return row.total;
 }

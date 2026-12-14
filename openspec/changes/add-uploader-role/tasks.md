@@ -35,7 +35,7 @@
 - [x] 5.1 연결 승인·코드 교환·refresh·session/기기 조회·업로드 전 단계에 uploader의 현재 role/grant 검증을 적용한다. 기기 scope와 원래 grant 바인딩을 유지한다.
 - [x] 5.2 uploader 회수/재부여·관리자 승격 후 기존 desktop credential/미완료 승인/예약 재사용이 실패하는지 검증한다. 다른 기기·계정·채널의 예약 사용도 계속 거부한다.
 - [x] 5.3 `contracts/desktop-v1/schema.json`과 fixtures/계약 안내를 갱신한다. uploader role을 admin으로 위장하지 않고 기존 URL/DTO 필드/scope·admin/owner 호환을 검증한다.
-- [x] 5.4 `llvy-uploader`의 고정 계약 사본·revision/hash 기록·`internal/desktop/client.go` 파서·관련 UI/테스트/안내를 별도 변경한다. 네 역할 응답 처리와 기존 admin/owner 흐름을 검증하고 연계 revision을 기록한다. 미완료면 서버 계획에서도 완료 처리하지 않는다.
+- [x] 5.4 `uploader`의 고정 계약 사본·revision/hash 기록·`internal/desktop/client.go` 파서·관련 UI/테스트/안내를 별도 변경한다. 네 역할 응답 처리와 기존 admin/owner 흐름을 검증하고 연계 revision을 기록한다. 미완료면 서버 계획에서도 완료 처리하지 않는다.
 
 ## 6. 동시성과 로컬 회귀 검증
 
@@ -47,7 +47,7 @@
 ## 7. 문서와 실제 환경 수용 검증
 
 - [x] 7.1 README와 `docs/discord-auth.md`, `architecture.md`, `development.md`, `deployment.md`, `desktop-uploader.md`, desktop-v1 안내에 최종 권한·전환·호환 배포·rollback 절차를 반영하고 색인/링크를 검사한다.
-- [x] 7.2 `llvy-wiki/wiki/uploader.md`, `wiki/architecture.md`, `wiki/decisions.md`와 관련 색인/log에 네 역할과 관리자 위임 범위를 반영한다. 접근/변경이 불가하면 대상과 남은 수정을 기록하고 동기화 완료로 표시하지 않는다.
+- [x] 7.2 `wiki/wiki/uploader.md`, `wiki/architecture.md`, `wiki/decisions.md`와 관련 색인/log에 네 역할과 관리자 위임 범위를 반영한다. 접근/변경이 불가하면 대상과 남은 수정을 기록하고 동기화 완료로 표시하지 않는다.
 - [ ] 7.3 실제 브라우저에서 네 역할의 메뉴·직접 URL·권한 부여/회수·오너 전용 controls·개인정보·재로그인 흐름을 검증한다.
 - [ ] 7.4 스테이징 Discord와 Blob에서 uploader 웹 업로드·가입 확인/회수·회수/승격 중 처리 차단을 확인하고 이미 발급된 PUT 권한의 한계를 기록한다.
 - [ ] 7.5 실제 Windows 호환 앱에서 uploader 연결·파일 업로드·상태·refresh·회수/재부여 뒤 재연결을 검증한다. desktop 활성 변경의 기존 미완료 수용 항목도 별도로 유지한다.

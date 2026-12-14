@@ -1,6 +1,6 @@
 ## Context
 
-LLVY는 Next.js 16 App Router, Server Actions와 Proxy를 사용한다. 현재 `UPLOAD_PASSWORD` 하나로 로그인하고, 역할 없는 HMAC 서명 세션을 30일 동안 사용한다. 관리·경기 변경 Action은 `assertSession()`만 호출한다. 모임원 명부와 라이엇 계정 연결은 관리 Action에서 변경하며, 리플레이 수집은 미연결 계정 생성과 기존 계정의 표시 이름 갱신 및 경기 저장을 수행한다.
+서비스는 Next.js 16 App Router, Server Actions와 Proxy를 사용한다. 현재 `UPLOAD_PASSWORD` 하나로 로그인하고, 역할 없는 HMAC 서명 세션을 30일 동안 사용한다. 관리·경기 변경 Action은 `assertSession()`만 호출한다. 모임원 명부와 라이엇 계정 연결은 관리 Action에서 변경하며, 리플레이 수집은 미연결 계정 생성과 기존 계정의 표시 이름 갱신 및 경기 저장을 수행한다.
 
 이미 작업 트리에 요청 제한·업로드 정리 등의 변경이 있다. 이 변경은 그 구현 위에 적용하며 기존 변경을 되돌리지 않는다. 저장소에 확정된 `openspec/specs/`는 없으므로 역할 정책을 새 capability로 기술한다.
 
@@ -46,7 +46,7 @@ LLVY는 Next.js 16 App Router, Server Actions와 Proxy를 사용한다. 현재 `
 
 세션 형식은 `v3.<role>.<issuedAtMs>.<uuidNonce>.<base64urlHmac>`이다. 원문에는 비밀번호와 서명 비밀값을 포함하지 않는다. 서명은 전체 payload를 보호하고 역할은 `uploader`와 `admin`만 인정한다. 버전·필드 수·역할·정수 시각·UUID 형식·서명의 정규 base64url 형식·최대 토큰 길이를 검사한다. 같은 서명의 비정규 base64 표현은 거부하여 세션별 업로드 예산 식별자를 하나로 유지한다. 기존 30일 유효기간과 최대 60초 미래 시각 허용을 유지한다. 기존 v1/v2 세션은 서명과 무관하게 거부한다.
 
-HKDF의 IKM은 서버의 `AUTH_SECRET`, salt는 `JSON.stringify(["llvy-session-hkdf-v3", role, 해당 역할의 현재 로그인 키])`, info는 `llvy-session-hmac`이다. HMAC SHA-256 키를 역할별로 파생한다. 따라서 역할 변조·다른 역할의 키로 서명한 토큰을 거부하고 각 역할의 로그인 키 교체 시 해당 세션만 무효화한다. `AUTH_SECRET` 교체는 모든 역할을 무효화한다. 파생키 캐시는 역할별 최근 설정 한 개씩만 보관한다.
+HKDF의 IKM은 서버의 `AUTH_SECRET`, salt는 `JSON.stringify(["replay-session-hkdf-v3", role, 해당 역할의 현재 로그인 키])`, info는 `replay-session-hmac`이다. HMAC SHA-256 키를 역할별로 파생한다. 따라서 역할 변조·다른 역할의 키로 서명한 토큰을 거부하고 각 역할의 로그인 키 교체 시 해당 세션만 무효화한다. `AUTH_SECRET` 교체는 모든 역할을 무효화한다. 파생키 캐시는 역할별 최근 설정 한 개씩만 보관한다.
 
 `readSessionToken()`은 검증된 `{role, issuedAt}` 또는 null을 반환한다. 기존 업로드 호출부를 위해 `verifySessionToken()`의 boolean 계약을 유지한다. 서버의 `getSession()`은 검증된 역할과 원래 토큰을 반환하여 업로드 예산 식별자를 보존한다. `assertAdmin()`은 미인증과 업로더의 권한 부족을 별도 오류로 구분한다.
 

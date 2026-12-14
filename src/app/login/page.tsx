@@ -1,11 +1,8 @@
 import { LoginForm } from "./login-form";
 
-const DEFAULT_MAIN_SIGNUP_URL =
-  "https://www.somoim.co.kr/9ee6188a-6000-11ee-be3e-0ae46c4721911";
-
 function getMainSignupUrl() {
   const configured = process.env.MAIN_SIGNUP_URL?.trim();
-  if (!configured) return DEFAULT_MAIN_SIGNUP_URL;
+  if (!configured) return null;
 
   try {
     const url = new URL(configured);
@@ -17,10 +14,10 @@ function getMainSignupUrl() {
       return url.href;
     }
   } catch {
-    // Keep the signup entry usable when its optional URL is misconfigured.
+    // Invalid optional settings must not disable login.
   }
 
-  return DEFAULT_MAIN_SIGNUP_URL;
+  return null;
 }
 
 const MESSAGES: Record<string, string> = {
@@ -40,20 +37,25 @@ export default async function LoginPage({
 }) {
   const { redirectTo, error } = await searchParams;
 
+  const signupUrl = getMainSignupUrl();
   return (
     <main className="app-shell">
       <section className="login-card">
-        <h1 className="login-title">LLVY</h1>
+        <h1 className="login-title">전적 관리</h1>
         {typeof error === "string" && Object.hasOwn(MESSAGES, error) ? (
           <p className="form-error" role="alert">
             {MESSAGES[error]}
           </p>
         ) : null}
         <LoginForm redirectTo={redirectTo ?? "/"} />
-        <p className="login-signup-divider">아직 모임원이 아니라면?</p>
-        <a href={getMainSignupUrl()} className="login-signup-button">
-          가입하기
-        </a>
+        {signupUrl && (
+          <>
+            <p className="login-signup-divider">아직 모임원이 아니라면?</p>
+            <a href={signupUrl} className="login-signup-button">
+              가입하기
+            </a>
+          </>
+        )}
       </section>
     </main>
   );

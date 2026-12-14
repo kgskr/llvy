@@ -8,7 +8,7 @@ Admit verified Discord guild members through browser-bound OAuth and bounded pro
 
 ### Requirement: Login entry follows Discord branding
 
-The login page SHALL display a large, centered `LLVY` heading without a secondary title or introductory sentence. It SHALL display a button labelled `Discord로 시작하기`, using the Blurple gradient and rounded shape from Discord's official Social SDK branding guide and its official white symbol with the original geometry, color and aspect ratio. The button SHALL provide spacing around the symbol and text, a minimum 48px target height and a visible keyboard focus indicator. The decorative symbol SHALL be hidden from assistive technology and rendered without an external image request.
+The login page SHALL display a large, centered `전적 관리` heading without a secondary title or introductory sentence. It SHALL display a button labelled `Discord로 시작하기`, using the Blurple gradient and rounded shape from Discord's official Social SDK branding guide and its official white symbol with the original geometry, color and aspect ratio. The button SHALL provide spacing around the symbol and text, a minimum 48px target height and a visible keyboard focus indicator. The decorative symbol SHALL be hidden from assistive technology and rendered without an external image request.
 
 #### Scenario: Visitor starts Discord login
 
@@ -17,12 +17,12 @@ The login page SHALL display a large, centered `LLVY` heading without a secondar
 
 ### Requirement: Login page provides a configurable main signup link
 
-The login page SHALL display a `가입하기` link below the Discord login button, separated by vertical spacing and the centered text `아직 모임원이 아니라면?` with thin decorative lines on both sides. It SHALL use a complementary outlined style without Discord branding, provide a visible keyboard focus indicator and navigate in the same tab. Its default destination SHALL be `https://www.somoim.co.kr/9ee6188a-6000-11ee-be3e-0ae46c4721911`. The server SHALL read `MAIN_SIGNUP_URL` at render time to override that destination with a trimmed absolute HTTP(S) URL containing no username or password.
+Only when configured with a valid signup URL, the login page SHALL display a `가입하기` link below the Discord login button, separated by vertical spacing and the centered text `아직 모임원이 아니라면?` with thin decorative lines on both sides. It SHALL use a complementary outlined style without Discord branding, provide a visible keyboard focus indicator and navigate in the same tab. The server SHALL read `MAIN_SIGNUP_URL` at render time and accept only a trimmed absolute HTTP(S) URL containing no username or password.
 
 #### Scenario: Default signup destination
 
 - **WHEN** `MAIN_SIGNUP_URL` is absent, blank, malformed, uses a non-HTTP(S) scheme or contains credentials
-- **THEN** the signup link SHALL use the default destination and the login page SHALL remain available
+- **THEN** the signup link and divider SHALL be absent and the login page SHALL remain available
 
 #### Scenario: Configured signup destination
 

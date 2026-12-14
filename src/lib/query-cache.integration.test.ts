@@ -108,7 +108,7 @@ import {
 } from "./search-contract";
 
 // Explicit opt-in: never derive this endpoint from the production REDIS_URL.
-const testUrl = process.env.LLVY_REDIS_TEST_URL;
+const testUrl = process.env.REPLAY_REDIS_TEST_URL;
 describe.skipIf(!testUrl)(
   "Podman Redis 7 query cache and nickname foundation",
   () => {
@@ -120,7 +120,7 @@ describe.skipIf(!testUrl)(
       const url = new URL(testUrl!);
       if (url.protocol !== "redis:" || url.hostname !== "127.0.0.1")
         throw new Error(
-          "LLVY_REDIS_TEST_URL must target a disposable local container.",
+          "REPLAY_REDIS_TEST_URL must target a disposable local container.",
         );
       await migrateTestDatabase();
     }, 30_000);
@@ -129,7 +129,7 @@ describe.skipIf(!testUrl)(
       await resetTestDatabase();
       await db.update(cachePolicy).set({ enabled: true });
       vi.stubEnv("REDIS_URL", testUrl!);
-      vi.stubEnv("REDIS_KEY_PREFIX", `llvy-test:${randomUUID()}`);
+      vi.stubEnv("REDIS_KEY_PREFIX", `replay-test:${randomUUID()}`);
       vi.stubEnv(
         "POSTGRES_URL",
         "postgres://fixture:fixture@fixture.invalid/disposable",
@@ -552,7 +552,7 @@ describe.skipIf(!testUrl)(
       }
     });
 
-    it.skipIf(process.env.LLVY_CACHE_BENCHMARK !== "1")(
+    it.skipIf(process.env.REPLAY_CACHE_BENCHMARK !== "1")(
       "records the fixed two-minute revisit workload separately from production timing",
       async () => {
         const { member } = await seed();

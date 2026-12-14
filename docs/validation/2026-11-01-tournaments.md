@@ -11,16 +11,16 @@
 
 ## 자동 검사
 
-`LLVY_TOURNAMENT_POSTGRES_TEST_URL`을 지정한 최종 `npm run check` 통과: 1,080 tests passed, 93 skipped; lint·typecheck·production build·desktop 빌드 액션·format 통과. OpenSpec strict는 아카이브 전 31개, 임시 사본의 두 변경 순차 동기화 후 34개가 통과했다. 실제 대회·팀 아카이브 후 strict 32개가 통과했고 활성 목록에서 해당 변경이 제거됐다. 기본 전체 테스트의 미설정 Redis·별도 PostgreSQL·실제 리플레이 검사는 skip되며 그 결과를 실환경 성공으로 계산하지 않는다.
+`REPLAY_TOURNAMENT_POSTGRES_TEST_URL`을 지정한 최종 `npm run check` 통과: 1,080 tests passed, 93 skipped; lint·typecheck·production build·desktop 빌드 액션·format 통과. OpenSpec strict는 아카이브 전 31개, 임시 사본의 두 변경 순차 동기화 후 34개가 통과했다. 실제 대회·팀 아카이브 후 strict 32개가 통과했고 활성 목록에서 해당 변경이 제거됐다. 기본 전체 테스트의 미설정 Redis·별도 PostgreSQL·실제 리플레이 검사는 skip되며 그 결과를 실환경 성공으로 계산하지 않는다.
 
-대회 관련 재현 명령은 [개발 안내](../development.md#대회-검사)를 따른다.
+대회 관련 재현 명령은 [개발 안내](../../openspec/withdrawn/add-tournament-replay-management/tasks.md)를 따른다.
 
 - PGlite 실제 migration/파서/저장 검사: Unicode 경계·5인 제약·이력·삭제 스냅샷·역할별 코멘트·감사 rollback, 공식 검토/확정·출전 귀속 보존, 다른 업로더의 비공개 중복·예약 삭제 후 접근 제어, 스크림·계정 연결, 기간 축소 후 복원 거부, 전역 충돌, 내전 통계 분리.
 - 모의 Blob HTTP 검사: 예약 맥락을 처리 body로 교체하지 못함, 다른 처리 endpoint 거부, COMMIT 후 응답 유실 때 원본 보존과 상태 조회 복구, 검토 중/확정/제외 원본의 만료 정리 보존. Blob `fetch`/`list`/`del`은 모의다.
 - migration 전환 검사: `0012` 이전 게임과 pending을 만든 뒤 migration을 적용해 ID·URL·NULL 내전 맥락 유지와 registry 누락 0을 확인했다. pause 중 처리/cleaning/new game 거부, 해제 후 기존 예약 재개와 비활성 rollback의 원본 소유권 유지도 확인했다. 구/새 배포 URL·cron의 실제 배수 연습은 포함하지 않는다.
 - 실제 PostgreSQL 17: 8개 검사에서 명단·팀장 교체 revision 경쟁, 삭제 스냅샷, 권한 회수 경쟁, 기간 수정/복원 경쟁, 계정 재연결/확정 경쟁, 내전/대회 동시 hash 등록의 단일 소유·10인 원자적 저장을 확인했다. 종료일 경계·늦은 제출·업로드 대기 중 기간 재검증과 실제 writer가 커밋한 후 정책 pause가 완료되는 배수·기존 예약 재개도 확인했다.
 - desktop 서버 fixture: 대회 소유 파일 처리 결과가 `failed/replay_context_conflict`이며 게임 ID/링크가 없고 상태 복구에도 유지되는지 검사했다. 기존 내전 성공/중복·예약/전송/복구 회귀도 실행했다.
-- 지원 Go 클라이언트의 수정하지 않은 로컬 소스 임시 사본에서 같은 JSON을 `Result`로 decode → `validResult` → `resultError`로 처리하는 호환 fixture가 통과했다. `go test ./internal/desktop -run TestTournamentConflictCompatible -count=1`로 검사했으며 실제 Windows exe 실행은 아니다. LLVY 기본 빌드는 형제 저장소를 요구하지 않는다.
+- 지원 Go 클라이언트의 수정하지 않은 로컬 소스 임시 사본에서 같은 JSON을 `Result`로 decode → `validResult` → `resultError`로 처리하는 호환 fixture가 통과했다. `go test ./internal/desktop -run TestTournamentConflictCompatible -count=1`로 검사했으며 실제 Windows exe 실행은 아니다. 서비스 기본 빌드는 형제 저장소를 요구하지 않는다.
 
 ## 실제 브라우저
 
@@ -35,7 +35,7 @@
 
 ## 남은 수용과 배포
 
-실제 Blob 검증은 보류다. 공식 업로드부터 확정까지와 미연결 스크림의 실제 Blob 경로, 실제 중복/분류 충돌·실패 후 원본 보존은 별도로 확인해야 한다. 운영 migration·구/새 writer/cron 배수·등록 활성화도 미수행이다. `tournament_enabled=false` 기본값을 유지하고 [전환 절차](../deployment.md#대회-리플레이-저장-전환)를 따른다.
+실제 Blob 검증은 보류다. 공식 업로드부터 확정까지와 미연결 스크림의 실제 Blob 경로, 실제 중복/분류 충돌·실패 후 원본 보존은 별도로 확인해야 한다. 운영 migration·구/새 writer/cron 배수·등록 활성화도 미수행이다. `tournament_enabled=false` 기본값을 유지하고 [전환 절차](2026-11-07-tournament-migration.md)를 따른다.
 
 위키 업로더·연동 요약과 출처·변경 기록에는 desktop의 대회 hash 충돌과 미완료 외부 검증 범위만 반영했다.
 
@@ -55,7 +55,7 @@
 
 `0013_tournament_ingestion_identity.sql`은 최초 저장 신원을 공식 확정 귀속과 분리한다. 최초 신원을 알 수 있는 변경 전 스크림만 보완하고 기존 확정 이력은 유지한다. 재검토·정정은 확정 귀속만 해제하며 원본 통계와 최초 신원은 유지한다.
 
-Node.js 24.22.1, `VITEST_MAX_WORKERS=2`, 폐기 가능한 PostgreSQL 17의 `LLVY_TOURNAMENT_POSTGRES_TEST_URL`을 지정한 최종 `npm run check` 통과: **1,100 tests passed, 93 skipped**. 이 수치에는 실제 PostgreSQL 경쟁 검사 8개가 포함된다. lint·typecheck·production build·desktop 빌드 액션·format도 통과했다. 별도 인증 PostgreSQL·Redis·실제 리플레이 설정이 필요한 검사는 skip 상태다. `openspec validate --all --strict` 32개와 tracked/staged/untracked 공백 검사가 통과했다.
+Node.js 24.22.1, `VITEST_MAX_WORKERS=2`, 폐기 가능한 PostgreSQL 17의 `REPLAY_TOURNAMENT_POSTGRES_TEST_URL`을 지정한 최종 `npm run check` 통과: **1,100 tests passed, 93 skipped**. 이 수치에는 실제 PostgreSQL 경쟁 검사 8개가 포함된다. lint·typecheck·production build·desktop 빌드 액션·format도 통과했다. 별도 인증 PostgreSQL·Redis·실제 리플레이 설정이 필요한 검사는 skip 상태다. `openspec validate --all --strict` 32개와 tracked/staged/untracked 공백 검사가 통과했다.
 
 - PGlite 및 모의 Blob 검사: 맥락 오류·정책 비활성·감사 실패의 예약/예산 rollback, 선점 전후 pause·대회 비활성의 503/원본 보존, 동일 바인딩 재개, actor/nonce/URL 불일치의 선점 해제 거부, 실패·만료 예약 삭제 후 감사 맥락 유지.
 - 실제 PostgreSQL: 전체 migration 체인 적용, 기존 잠금·소유권·확정 경쟁 회귀와 정책 차단 예약의 예산 불변 확인. 배포 간 writer·cron 전환을 재현한 검사는 아니다.

@@ -41,7 +41,7 @@ vi.mock("@/db", async () => ({ db: (await import("@/test/database")).db }));
 vi.mock("next/headers", () => ({
   cookies: async () => ({
     get: (name: string) =>
-      name === "llvy_session" && mocks.token
+      name === "replay_session" && mocks.token
         ? { value: mocks.token }
         : undefined,
   }),
@@ -122,7 +122,9 @@ describe("match management persistence", () => {
     const migrationsFolder = fileURLToPath(
       new URL("../../drizzle", import.meta.url),
     );
-    const oldMigrations = await mkdtemp(join(tmpdir(), "llvy-old-migrations-"));
+    const oldMigrations = await mkdtemp(
+      join(tmpdir(), "replay-old-migrations-"),
+    );
     const previousClient = new PGlite();
     const previousDb = drizzle(previousClient);
     try {

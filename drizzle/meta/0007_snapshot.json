@@ -1101,7 +1101,7 @@
           "primaryKey": false,
           "notNull": true,
           "generated": {
-            "as": "llvy_normalize_search_v1(name)",
+            "as": "replay_normalize_search_v1(name)",
             "type": "stored"
           }
         },
@@ -1389,7 +1389,7 @@
           "primaryKey": false,
           "notNull": true,
           "generated": {
-            "as": "llvy_normalize_search_v1(game_name)",
+            "as": "replay_normalize_search_v1(game_name)",
             "type": "stored"
           }
         },
@@ -1399,7 +1399,7 @@
           "primaryKey": false,
           "notNull": true,
           "generated": {
-            "as": "llvy_normalize_search_v1(tag_line)",
+            "as": "replay_normalize_search_v1(tag_line)",
             "type": "stored"
           }
         },

@@ -8,7 +8,7 @@ loadEnvConfig(process.cwd());
 const url =
   process.env.POSTGRES_URL_NON_POOLING ||
   process.env.POSTGRES_URL ||
-  "postgres://localhost:5432/llvy";
+  "postgres://localhost:5432/replay";
 
 export default defineConfig({
   schema: "./src/db/schema.ts",

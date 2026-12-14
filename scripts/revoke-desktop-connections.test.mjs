@@ -10,12 +10,12 @@ import {
 const env = {
   DESKTOP_UPLOADER_ENABLED: "false",
   POSTGRES_URL:
-    "postgres://operator:secret@db.example.invalid/llvy?sslmode=require",
+    "postgres://operator:secret@db.example.invalid/replay?sslmode=require",
 };
 const args = [
   "--apply",
   "--database-target",
-  "db.example.invalid/llvy",
+  "db.example.invalid/replay",
   "--all-deployments-disabled",
   "--issuance-drained",
 ];
@@ -41,7 +41,7 @@ describe("desktop operator command", () => {
       {
         ...env,
         POSTGRES_URL:
-          "postgres://operator:secret@db.example.invalid/llvy?host=other.example.invalid",
+          "postgres://operator:secret@db.example.invalid/replay?host=other.example.invalid",
       },
     ],
     [
@@ -49,7 +49,7 @@ describe("desktop operator command", () => {
       {
         ...env,
         POSTGRES_URL:
-          "postgres://operator:secret@db.example.invalid/llvy?port=5433",
+          "postgres://operator:secret@db.example.invalid/replay?port=5433",
       },
     ],
     [
@@ -57,15 +57,15 @@ describe("desktop operator command", () => {
       {
         ...env,
         POSTGRES_URL:
-          "postgres://operator:secret@db.example.invalid/llvy?sslmode=require&sslmode=disable",
+          "postgres://operator:secret@db.example.invalid/replay?sslmode=require&sslmode=disable",
       },
     ],
-    [args, { ...env, POSTGRES_URL: "https://db.example.invalid/llvy" }],
+    [args, { ...env, POSTGRES_URL: "https://db.example.invalid/replay" }],
     [
       args,
       {
         ...env,
-        POSTGRES_URL: "postgres://operator:secret@other.example.invalid/llvy",
+        POSTGRES_URL: "postgres://operator:secret@other.example.invalid/replay",
       },
     ],
     [args.filter((a) => a !== "--issuance-drained"), env],
@@ -156,12 +156,14 @@ describe("desktop operator command", () => {
     expect(
       validateOptions(
         args.map((v) =>
-          v === "db.example.invalid/llvy" ? "db.example.invalid:5433/llvy" : v,
+          v === "db.example.invalid/replay"
+            ? "db.example.invalid:5433/replay"
+            : v,
         ),
         {
           ...env,
           POSTGRES_URL:
-            "postgresql://operator:secret@db.example.invalid:5433/llvy",
+            "postgresql://operator:secret@db.example.invalid:5433/replay",
         },
       ),
     ).toEqual({ apply: true });

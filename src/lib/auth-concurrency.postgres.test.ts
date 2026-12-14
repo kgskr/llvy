@@ -25,19 +25,19 @@ vi.mock("next/headers", () => ({
   }),
 }));
 vi.mock("@/db", async () => {
-  const connectionString = process.env.LLVY_POSTGRES_TEST_URL;
+  const connectionString = process.env.REPLAY_POSTGRES_TEST_URL;
   if (!connectionString) return { db: undefined };
   // Explicit opt-in to a disposable local database; never use POSTGRES_URL.
   const url = new URL(connectionString);
   if (
     !["postgres:", "postgresql:"].includes(url.protocol) ||
     url.hostname !== "127.0.0.1" ||
-    url.pathname !== "/llvy_auth_test" ||
+    url.pathname !== "/replay_auth_test" ||
     url.search ||
     url.hash
   ) {
     throw new Error(
-      "LLVY_POSTGRES_TEST_URL must target a disposable local llvy_auth_test database.",
+      "REPLAY_POSTGRES_TEST_URL must target a disposable local replay_auth_test database.",
     );
   }
   const { Pool } = await import("pg");
@@ -45,7 +45,7 @@ vi.mock("@/db", async () => {
   state.pool = new Pool({
     connectionString,
     max: 6,
-    application_name: "llvy-auth-regression",
+    application_name: "replay-auth-regression",
     statement_timeout: 10_000,
     lock_timeout: 5_000,
   });
@@ -117,7 +117,7 @@ const BARRIER = 137918;
 async function waitForLock(advisory: boolean) {
   for (let attempt = 0; attempt < 150; attempt++) {
     const result = await state.pool!.query(
-      `select 1 from pg_stat_activity where application_name = 'llvy-auth-regression'
+      `select 1 from pg_stat_activity where application_name = 'replay-auth-regression'
        and wait_event_type = 'Lock' and (wait_event = 'advisory') = $1`,
       [advisory],
     );
@@ -127,7 +127,7 @@ async function waitForLock(advisory: boolean) {
   throw new Error("Expected concurrent operation to reach its database lock");
 }
 
-describe.skipIf(!process.env.LLVY_POSTGRES_TEST_URL)(
+describe.skipIf(!process.env.REPLAY_POSTGRES_TEST_URL)(
   "authentication concurrency and indexed search on PostgreSQL",
   () => {
     beforeAll(async () => {
@@ -689,7 +689,7 @@ describe.skipIf(!process.env.LLVY_POSTGRES_TEST_URL)(
           let waiting = false;
           for (let i = 0; i < 150; i++) {
             const r = await state.pool!.query(
-              "SELECT count(*)::int AS n FROM pg_stat_activity WHERE application_name='llvy-auth-regression' AND wait_event='advisory'",
+              "SELECT count(*)::int AS n FROM pg_stat_activity WHERE application_name='replay-auth-regression' AND wait_event='advisory'",
             );
             if (r.rows[0].n >= 2) {
               waiting = true;
@@ -768,7 +768,7 @@ describe.skipIf(!process.env.LLVY_POSTGRES_TEST_URL)(
       const actor = await loginCacheOwner();
       const barrier = await state.pool!.connect();
       const writer = await state.pool!.connect();
-      await writer.query("SET application_name = 'llvy-cache-race-fixture'");
+      await writer.query("SET application_name = 'replay-cache-race-fixture'");
       const writerPid = (await writer.query("SELECT pg_backend_pid() AS pid"))
         .rows[0].pid;
       await barrier.query("SELECT pg_advisory_lock($1), pg_advisory_lock($2)", [
@@ -777,13 +777,13 @@ describe.skipIf(!process.env.LLVY_POSTGRES_TEST_URL)(
       ]);
       await state.pool!.query(`
         CREATE FUNCTION pause_legacy_insert() RETURNS trigger AS $$ BEGIN
-          IF NEW.game_name = 'LegacyRace' AND NEW.puuid IS NULL AND current_setting('application_name') = 'llvy-auth-regression' THEN
-            PERFORM set_config('llvy.cache_race', '1', true);
+          IF NEW.game_name = 'LegacyRace' AND NEW.puuid IS NULL AND current_setting('application_name') = 'replay-auth-regression' THEN
+            PERFORM set_config('replay.cache_race', '1', true);
             PERFORM pg_advisory_xact_lock(${BARRIER});
           END IF; RETURN NEW;
         END; $$ LANGUAGE plpgsql;
         CREATE FUNCTION pause_legacy_statement() RETURNS trigger AS $$ BEGIN
-          IF current_setting('llvy.cache_race', true) = '1' THEN
+          IF current_setting('replay.cache_race', true) = '1' THEN
             PERFORM pg_advisory_xact_lock(${BARRIER + 1});
           END IF; RETURN NULL;
         END; $$ LANGUAGE plpgsql;
@@ -860,7 +860,7 @@ describe.skipIf(!process.env.LLVY_POSTGRES_TEST_URL)(
       } finally {
         await barrier.query("SELECT pg_advisory_unlock_all()");
         await Promise.allSettled([ingesting, promoting]);
-        await writer.query("SET application_name = 'llvy-auth-regression'");
+        await writer.query("SET application_name = 'replay-auth-regression'");
         writer.release();
         barrier.release();
         await state.pool!.query(
@@ -1183,7 +1183,7 @@ describe.skipIf(!process.env.LLVY_POSTGRES_TEST_URL)(
           );
         }
         const { rows } = await state.pool!.query(
-          "select llvy_normalize_search_v1(value) as normalized from unnest($1::text[]) with ordinality as source(value, ordinal) order by ordinal",
+          "select replay_normalize_search_v1(value) as normalized from unnest($1::text[]) with ordinality as source(value, ordinal) order by ordinal",
           [batch],
         );
         expect(rows.map((row) => row.normalized)).toEqual(

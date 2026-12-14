@@ -39,7 +39,7 @@ CREATE TABLE "desktop_sessions" (
 	"grant_id" uuid,
 	"mode" text NOT NULL,
 	"scopes" text NOT NULL,
-	"name" text DEFAULT 'LLVY Windows 업로더' NOT NULL,
+	"name" text DEFAULT 'Windows 업로더' NOT NULL,
 	"expires_at" timestamp with time zone NOT NULL,
 	"revoked_at" timestamp with time zone,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,

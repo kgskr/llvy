@@ -27,11 +27,11 @@ describe("login redirect", () => {
 
   it("cannot escape the application origin after browser URL normalization", () => {
     const target = "/\\example.com";
-    expect(new URL(target, "https://llvy.example").origin).toBe(
+    expect(new URL(target, "https://replay.example").origin).toBe(
       "https://example.com",
     );
     expect(
-      new URL(sanitizeRedirect(target), "https://llvy.example").origin,
-    ).toBe("https://llvy.example");
+      new URL(sanitizeRedirect(target), "https://replay.example").origin,
+    ).toBe("https://replay.example");
   });
 });
