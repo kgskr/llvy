@@ -15,6 +15,8 @@ const mocks = vi.hoisted(() => ({
   unlinkAccount: vi.fn(),
   deleteMember: vi.fn(),
   listMembers: vi.fn(),
+  listGuests: vi.fn(),
+  countGuests: vi.fn(),
   listUnlinked: vi.fn(),
   countMembers: vi.fn(),
   countUnlinkedAccounts: vi.fn(),
@@ -65,6 +67,8 @@ vi.mock("@/lib/member-mutations", () => ({
 }));
 vi.mock("@/lib/members", () => ({
   listMembersWithAccounts: mocks.listMembers,
+  listGuestAccounts: mocks.listGuests,
+  countGuestAccounts: mocks.countGuests,
   listUnlinkedAccounts: mocks.listUnlinked,
   countMembers: mocks.countMembers,
   countUnlinkedAccounts: mocks.countUnlinkedAccounts,
@@ -306,6 +310,8 @@ beforeEach(() => {
   mocks.createMember.mockResolvedValue(randomUUID());
   for (const write of WRITES.slice(1, -1)) write.mockResolvedValue(true);
   mocks.listMembers.mockResolvedValue([]);
+  mocks.listGuests.mockResolvedValue([]);
+  mocks.countGuests.mockResolvedValue(0);
   mocks.listUnlinked.mockResolvedValue([]);
   mocks.countMembers.mockResolvedValue(0);
   mocks.countUnlinkedAccounts.mockResolvedValue(0);

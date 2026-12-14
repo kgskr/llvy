@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import {
   createMember,
   deleteMember,
+  setGuestAccount,
   linkAccount,
   unlinkAccount,
   updateMember,
@@ -128,6 +129,21 @@ export async function linkAccountAction(
   return runAdminAction(async () => {
     const accountId = formData.get("accountId");
     const memberId = formData.get("memberId");
+    if (isUuid(accountId) && (memberId === "guest" || memberId === "pending")) {
+      const guest = memberId === "guest";
+      if (!(await setGuestAccount(accountId, guest)))
+        return {
+          status: "error",
+          message: "계정 상태를 확인하고 목록을 새로고침하세요.",
+        };
+      revalidateMembers();
+      return {
+        status: "success",
+        message: guest
+          ? "게스트로 등록했습니다."
+          : "게스트 등록을 해제했습니다.",
+      };
+    }
     if (!isUuid(accountId) || !isUuid(memberId)) {
       return { status: "error", message: "연결할 계정과 모임원을 선택하세요." };
     }

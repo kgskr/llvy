@@ -68,9 +68,11 @@ export async function updateMember(
 async function changeAccountLink(
   accountId: string,
   memberId: string | null,
+  guestChange?: boolean,
 ): Promise<boolean> {
   const actor = await assertAdmin();
   return withActorTransaction(actor, async (tx, changes) => {
+    const isGuest = guestChange === true;
     // Target member before account, matching deletion's lock order.
     if (memberId !== null) {
       const [member] = await tx
@@ -81,28 +83,45 @@ async function changeAccountLink(
       if (!member) return false;
     }
     const [before] = await tx
-      .select({ memberId: riotAccounts.memberId })
+      .select({
+        memberId: riotAccounts.memberId,
+        isGuest: riotAccounts.isGuest,
+      })
       .from(riotAccounts)
       .where(eq(riotAccounts.id, accountId))
       .for("update");
     if (!before) return false;
-    if (before.memberId === memberId) return true;
+    // Stale forms must not clear a different classification made since render.
+    if (guestChange !== undefined && before.memberId !== null) return false;
+    if (guestChange === undefined && memberId === null && before.isGuest)
+      return false;
+    if (before.memberId === memberId && before.isGuest === isGuest) return true;
     changes.add("accounts");
     changes.add("history");
     changes.add("riot-eligibility");
     await tx
       .update(riotAccounts)
-      .set({ memberId, linkedAt: memberId ? new Date() : null })
+      .set({ memberId, isGuest, linkedAt: memberId ? new Date() : null })
       .where(eq(riotAccounts.id, accountId));
     await appendAudit(tx, actor, {
-      action: memberId ? "account.linked" : "account.unlinked",
+      action: memberId
+        ? "account.linked"
+        : isGuest
+          ? "account.guest_registered"
+          : before.isGuest
+            ? "account.guest_removed"
+            : "account.unlinked",
       targetType: "account",
       targetId: accountId,
       before,
-      after: { memberId },
+      after: { memberId, isGuest },
     });
     return true;
   });
+}
+
+export function setGuestAccount(accountId: string, guest: boolean) {
+  return changeAccountLink(accountId, null, guest);
 }
 
 export function linkAccount(

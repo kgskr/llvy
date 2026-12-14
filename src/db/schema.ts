@@ -121,6 +121,7 @@ export const riotAccounts = pgTable(
     memberId: uuid("member_id").references(() => members.id, {
       onDelete: "set null",
     }),
+    isGuest: boolean("is_guest").notNull().default(false),
     gameName: text("game_name").notNull(),
     tagLine: text("tag_line").notNull(),
     normalizedGameName: text("normalized_game_name")
@@ -137,6 +138,10 @@ export const riotAccounts = pgTable(
     linkedAt: timestamp("linked_at", { withTimezone: true }),
   },
   (t) => [
+    check(
+      "riot_accounts_guest_no_member",
+      sql`not ${t.isGuest} or ${t.memberId} is null`,
+    ),
     index("riot_accounts_normalized_name_idx").using(
       "hash",
       t.normalizedGameName,

@@ -15,6 +15,7 @@ export type AuditChanges = {
   name?: string;
   birthYear?: number | null;
   memberId?: string | null;
+  isGuest?: boolean;
   accountId?: string;
   playedAtOverride?: string | null;
   excludedAt?: string | null;
@@ -50,6 +51,7 @@ function safeChanges(changes: AuditChanges | undefined) {
     "name",
     "birthYear",
     "memberId",
+    "isGuest",
     "accountId",
     "playedAtOverride",
     "excludedAt",

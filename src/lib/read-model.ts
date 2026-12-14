@@ -65,7 +65,7 @@ export async function getGameDetailReadModel(inputId: string) {
   const { role } = session;
   const context = await prepareCache([`game:${id}`, "members", "accounts"]);
   const projected = await cachedQuery(
-    { query: "game-detail-v2", role, args: [id], policy: "detail" },
+    { query: "game-detail-v3", role, args: [id], policy: "detail" },
     async () => {
       const game = await getGameDetail(id);
       return game
@@ -96,6 +96,7 @@ export async function getGameDetailReadModel(inputId: string) {
               tagLine: participant.tagLine,
               memberId: participant.memberId,
               memberName: participant.memberName,
+              isGuest: participant.isGuest,
             })),
           }
         : null;

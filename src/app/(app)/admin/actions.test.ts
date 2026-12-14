@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   createMember: vi.fn(),
   deleteMember: vi.fn(),
   updateMember: vi.fn(),
+  setGuestAccount: vi.fn(),
   linkAccount: vi.fn(),
   unlinkAccount: vi.fn(),
   revalidatePath: vi.fn(),
@@ -15,6 +16,7 @@ vi.mock("@/lib/member-mutations", () => ({
   createMember: mocks.createMember,
   deleteMember: mocks.deleteMember,
   updateMember: mocks.updateMember,
+  setGuestAccount: mocks.setGuestAccount,
   linkAccount: mocks.linkAccount,
   unlinkAccount: mocks.unlinkAccount,
 }));
@@ -255,3 +257,21 @@ describe("member administration actions", () => {
     }
   });
 });
+
+it.each(["guest", "pending"])(
+  "uses the guest transition for %s",
+  async (memberId) => {
+    mocks.setGuestAccount.mockResolvedValue(true);
+    const result = await linkAccountAction(
+      null,
+      form({ accountId: ACCOUNT_ID, memberId }),
+    );
+    expect(result?.status).toBe("success");
+    expect(mocks.setGuestAccount).toHaveBeenCalledWith(
+      ACCOUNT_ID,
+      memberId === "guest",
+    );
+    expect(mocks.linkAccount).not.toHaveBeenCalled();
+    expect(mocks.revalidatePath).toHaveBeenCalledWith("/admin");
+  },
+);

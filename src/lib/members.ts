@@ -95,7 +95,13 @@ export async function listUnlinkedAccounts(
       eq(gameParticipants.riotAccountId, riotAccounts.id),
     )
     .innerJoin(games, eq(games.id, gameParticipants.gameId))
-    .where(and(isNull(riotAccounts.memberId), isNull(games.excludedAt)))
+    .where(
+      and(
+        isNull(riotAccounts.memberId),
+        eq(riotAccounts.isGuest, false),
+        isNull(games.excludedAt),
+      ),
+    )
     .groupBy(riotAccounts.id)
     .orderBy(
       desc(sql`count(${gameParticipants.id})`),
@@ -137,6 +143,50 @@ export async function countUnlinkedAccounts(): Promise<number> {
       eq(gameParticipants.riotAccountId, riotAccounts.id),
     )
     .innerJoin(games, eq(games.id, gameParticipants.gameId))
-    .where(and(isNull(riotAccounts.memberId), isNull(games.excludedAt)));
+    .where(
+      and(
+        isNull(riotAccounts.memberId),
+        eq(riotAccounts.isGuest, false),
+        isNull(games.excludedAt),
+      ),
+    );
   return row.total;
+}
+
+export async function countGuestAccounts() {
+  const [row] = await db
+    .select({ total: sql<number>`count(*)::int` })
+    .from(riotAccounts)
+    .where(eq(riotAccounts.isGuest, true));
+  return row.total;
+}
+
+export async function listGuestAccounts(
+  offset = 0,
+): Promise<UnlinkedAccount[]> {
+  return db
+    .select({
+      id: riotAccounts.id,
+      gameName: riotAccounts.gameName,
+      tagLine: riotAccounts.tagLine,
+      gameCount: sql<number>`count(${games.id})::int`,
+    })
+    .from(riotAccounts)
+    .leftJoin(
+      gameParticipants,
+      eq(gameParticipants.riotAccountId, riotAccounts.id),
+    )
+    .leftJoin(
+      games,
+      and(eq(games.id, gameParticipants.gameId), isNull(games.excludedAt)),
+    )
+    .where(eq(riotAccounts.isGuest, true))
+    .groupBy(riotAccounts.id)
+    .orderBy(
+      asc(riotAccounts.gameName),
+      asc(riotAccounts.tagLine),
+      asc(riotAccounts.id),
+    )
+    .limit(10)
+    .offset(Number.isSafeInteger(offset) ? Math.max(0, offset) : 0);
 }

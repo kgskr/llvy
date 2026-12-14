@@ -21,6 +21,7 @@ describe("game detail icon columns", () => {
             goldEarned: 15000,
             gameName: "플레이어",
             tagLine: "KR1",
+            isGuest: false,
             memberId: "member",
             memberName: "모임원",
             items: [3158, 0, null, 9999, 3158, 0, 3340],
@@ -74,4 +75,37 @@ describe("game detail icon columns", () => {
     expect(html).toContain("10 / 2 / 7");
     expect(html).toContain("table-scroll");
   });
+});
+
+it("displays the guest nickname without a member link", () => {
+  const html = renderToStaticMarkup(
+    <TeamBlock
+      title="블루 팀"
+      result="win"
+      players={[
+        {
+          id: "guest",
+          team: 100,
+          position: null,
+          champion: null,
+          win: true,
+          kills: null,
+          deaths: null,
+          assists: null,
+          goldEarned: null,
+          items: [],
+          gameName: "방문자",
+          tagLine: "KR1",
+          memberId: null,
+          memberName: null,
+          isGuest: true,
+        },
+      ]}
+      assets={{ champions: new Map(), items: new Map() }}
+    />,
+  );
+  expect(html).toContain("방문자#KR1");
+  expect(html).toContain("게스트");
+  expect(html).not.toContain("미연결");
+  expect(html).not.toContain("/members/");
 });

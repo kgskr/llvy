@@ -4,6 +4,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   getSession: vi.fn(),
   listMembers: vi.fn(),
+  listGuests: vi.fn(),
+  countGuests: vi.fn(),
   listUnlinked: vi.fn(),
   countMembers: vi.fn(),
   countUnlinked: vi.fn(),
@@ -22,6 +24,8 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/lib/session", () => ({ getReadSession: mocks.getSession }));
 vi.mock("@/lib/members", () => ({
   listMembersWithAccounts: mocks.listMembers,
+  listGuestAccounts: mocks.listGuests,
+  countGuestAccounts: mocks.countGuests,
   listUnlinkedAccounts: mocks.listUnlinked,
   countMembers: mocks.countMembers,
   countUnlinkedAccounts: mocks.countUnlinked,
@@ -107,6 +111,8 @@ beforeEach(() => {
       administrator: false,
     },
   ]);
+  mocks.listGuests.mockResolvedValue([]);
+  mocks.countGuests.mockResolvedValue(0);
   mocks.listUnlinked.mockResolvedValue([]);
   mocks.countMembers.mockResolvedValue(1);
   mocks.countUnlinked.mockResolvedValue(0);
@@ -245,6 +251,36 @@ describe("protected deletion and independent administration pages", () => {
     ]) {
       expect(html).toContain(`href="/admin?${query}"`);
     }
+  });
+
+  it("lists guests below pending accounts and preserves both other pages", async () => {
+    mocks.countMembers.mockResolvedValue(35);
+    mocks.countUnlinked.mockResolvedValue(45);
+    mocks.countGuests.mockResolvedValue(11);
+    mocks.listGuests.mockResolvedValue([
+      { id: "guest", gameName: "방문자", tagLine: "KR1", gameCount: 0 },
+    ]);
+    const html = renderToStaticMarkup(
+      await AdminPage({
+        searchParams: Promise.resolve({
+          memberPage: "2",
+          accountPage: "3",
+          guestPage: "99",
+        }),
+      }),
+    );
+    expect(mocks.listGuests).toHaveBeenCalledExactlyOnceWith(10);
+    expect(html.indexOf("게스트 라이엇 계정 (11개)")).toBeGreaterThan(
+      html.indexOf("미연결 라이엇 계정"),
+    );
+    expect(html).toContain("방문자#KR1");
+    expect(html).toContain('href="/admin?memberPage=2&amp;accountPage=3"');
+    expect(html).toContain(
+      'href="/admin?memberPage=3&amp;accountPage=3&amp;guestPage=2"',
+    );
+    expect(html).toContain(
+      'href="/admin?memberPage=2&amp;accountPage=4&amp;guestPage=2"',
+    );
   });
 
   it("clamps each requested page independently after totals shrink", async () => {

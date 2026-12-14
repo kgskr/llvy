@@ -76,6 +76,11 @@ export function TeamBlock({
                 <td>
                   {p.memberId && p.memberName ? (
                     <Link href={`/members/${p.memberId}`}>{p.memberName}</Link>
+                  ) : p.isGuest ? (
+                    <span>
+                      {p.gameName}{" "}
+                      <span className="badge badge-muted">게스트</span>
+                    </span>
                   ) : (
                     <span className="muted">미연결</span>
                   )}

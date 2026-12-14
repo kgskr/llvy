@@ -4,6 +4,8 @@ import { redirect } from "next/navigation";
 
 import {
   countMembers,
+  countGuestAccounts,
+  listGuestAccounts,
   countUnlinkedAccounts,
   listMemberOptions,
   listMembersWithAccounts,
@@ -40,8 +42,10 @@ function Pagination({
   total,
   memberPage,
   accountPage,
+  guestPage,
 }: {
-  kind: "members" | "accounts";
+  kind: "members" | "accounts" | "guests";
+  guestPage: number;
   page: number;
   total: number;
   memberPage: number;
@@ -51,12 +55,19 @@ function Pagination({
   function href(nextPage: number) {
     const nextMemberPage = kind === "members" ? nextPage : memberPage;
     const nextAccountPage = kind === "accounts" ? nextPage : accountPage;
-    return `/admin?memberPage=${nextMemberPage}&accountPage=${nextAccountPage}`;
+    const nextGuestPage = kind === "guests" ? nextPage : guestPage;
+    return `/admin?memberPage=${nextMemberPage}&accountPage=${nextAccountPage}${nextGuestPage > 1 ? "&guestPage=" + nextGuestPage : ""}`;
   }
   return (
     <nav
       className="link-form"
-      aria-label={kind === "members" ? "모임원 페이지" : "미연결 계정 페이지"}
+      aria-label={
+        kind === "members"
+          ? "모임원 페이지"
+          : kind === "guests"
+            ? "게스트 계정 페이지"
+            : "미연결 계정 페이지"
+      }
     >
       {page > 1 ? (
         <Link href={href(page - 1)} className="button button-secondary">
@@ -81,6 +92,7 @@ export default async function AdminPage({
 }: {
   searchParams?: Promise<{
     memberPage?: string | string[];
+    guestPage?: string | string[];
     accountPage?: string | string[];
   }>;
 } = {}) {
@@ -88,17 +100,21 @@ export default async function AdminPage({
   if (!session) redirect("/login?redirectTo=%2Fadmin");
   if (!canManage(session.role)) redirect("/members");
 
-  const [params, memberTotal, accountTotal, memberOptions] = await Promise.all([
-    searchParams,
-    countMembers(),
-    countUnlinkedAccounts(),
-    listMemberOptions(),
-  ]);
+  const [params, memberTotal, accountTotal, guestTotal, memberOptions] =
+    await Promise.all([
+      searchParams,
+      countMembers(),
+      countUnlinkedAccounts(),
+      countGuestAccounts(),
+      listMemberOptions(),
+    ]);
   const memberPage = clampedPage(params.memberPage, memberTotal);
   const accountPage = clampedPage(params.accountPage, accountTotal);
-  const [members, unlinked] = await Promise.all([
+  const guestPage = clampedPage(params.guestPage, guestTotal);
+  const [members, unlinked, guests] = await Promise.all([
     listMembersWithAccounts(PAGE_SIZE, (memberPage - 1) * PAGE_SIZE),
     listUnlinkedAccounts(PAGE_SIZE, (accountPage - 1) * PAGE_SIZE),
+    listGuestAccounts((guestPage - 1) * PAGE_SIZE),
   ]);
   const currentYear = new Date().getFullYear();
 
@@ -199,61 +215,71 @@ export default async function AdminPage({
             page={memberPage}
             total={memberTotal}
             memberPage={memberPage}
+            guestPage={guestPage}
             accountPage={accountPage}
           />
         </section>
 
-        <section className="card stack">
-          <h2>미연결 라이엇 계정 ({accountTotal}개)</h2>
-          <p className="muted">
-            리플레이에서 발견했지만 아직 모임원에 연결되지 않은 계정입니다.
-            제외되지 않은 게임에 참여한 계정만 표시하고 게임 수도 해당 게임만
-            집계합니다. 연결하면 과거 게임의 참가자도 자동으로 해당 모임원으로
-            표시됩니다.
-          </p>
-          {unlinked.length === 0 ? (
-            <p className="muted">미연결 계정이 없습니다.</p>
-          ) : memberOptions.length === 0 ? (
-            <p className="form-note">연결하려면 먼저 모임원을 추가하세요.</p>
-          ) : (
-            <div className="table-scroll">
-              <table className="table">
-                <thead>
-                  <tr>
-                    <th>라이엇 아이디</th>
-                    <th>게임 수</th>
-                    <th>모임원에 연결</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {unlinked.map((account) => (
-                    <tr key={account.id}>
-                      <td>{riotId(account.gameName, account.tagLine)}</td>
-                      <td>{account.gameCount}</td>
-                      <td>
-                        <LinkAccountForm
-                          accountId={account.id}
-                          accountName={riotId(
-                            account.gameName,
-                            account.tagLine,
-                          )}
-                          members={memberOptions}
-                        />
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-          <Pagination
-            kind="accounts"
-            page={accountPage}
-            total={accountTotal}
-            memberPage={memberPage}
-            accountPage={accountPage}
-          />
-        </section>
+        {(["accounts", "guests"] as const).map((kind) => {
+          const guest = kind === "guests";
+          const accounts = guest ? guests : unlinked;
+          const total = guest ? guestTotal : accountTotal;
+          const label = guest ? "게스트" : "미연결";
+          return (
+            <section key={kind} className="card stack">
+              <h2>
+                {label} 라이엇 계정 ({total}개)
+              </h2>
+              <p className="muted">
+                {guest
+                  ? "게스트는 경기에서 롤 닉네임으로 표시됩니다. 모임원으로 연결하면 과거 전적도 반영됩니다. 게임 수는 제외된 경기를 빼고 집계합니다."
+                  : "제외되지 않은 게임에 참여한 계정과 해당 게임 수입니다. 모임원으로 연결하거나 일회성 참가자는 게스트로 등록하세요."}
+              </p>
+              {accounts.length === 0 ? (
+                <p className="muted">{label} 계정이 없습니다.</p>
+              ) : (
+                <div className="table-scroll">
+                  <table className="table">
+                    <thead>
+                      <tr>
+                        <th>라이엇 아이디</th>
+                        <th>게임 수</th>
+                        <th>{guest ? "등록 변경" : "모임원에 연결"}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {accounts.map((account) => (
+                        <tr key={account.id}>
+                          <td>{riotId(account.gameName, account.tagLine)}</td>
+                          <td>{account.gameCount}</td>
+                          <td>
+                            <LinkAccountForm
+                              accountId={account.id}
+                              accountName={riotId(
+                                account.gameName,
+                                account.tagLine,
+                              )}
+                              members={memberOptions}
+                              guest={guest}
+                            />
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+              <Pagination
+                kind={kind}
+                page={guest ? guestPage : accountPage}
+                total={total}
+                memberPage={memberPage}
+                accountPage={accountPage}
+                guestPage={guestPage}
+              />
+            </section>
+          );
+        })}
       </AdminFeedbackProvider>
     </div>
   );

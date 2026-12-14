@@ -38,6 +38,23 @@ describe("administration forms", () => {
     expect(html).toContain("게임·라이엇 계정·감사 기록은 보존됩니다.");
   });
 
+  it("allows guest selection and removal without any members", () => {
+    for (const guest of [true, false]) {
+      const html = renderToStaticMarkup(
+        <LinkAccountForm
+          accountId="account"
+          accountName="Guest#KR1"
+          members={[]}
+          guest={guest}
+        />,
+      );
+      expect(html).toContain(
+        guest
+          ? '<option value="pending">게스트 해제</option>'
+          : '<option value="guest">게스트</option>',
+      );
+    }
+  });
   it("renders all supplied member options independently of paginated member rows", () => {
     const options = Array.from({ length: 25 }, (_, index) => ({
       id: `member-${index}`,
@@ -50,7 +67,7 @@ describe("administration forms", () => {
         members={options}
       />,
     );
-    expect(html.match(/<option /g)).toHaveLength(26);
+    expect(html.match(/<option /g)).toHaveLength(27);
     expect(html).toContain('<option value="member-24">모임원 24</option>');
     expect(html).toContain('aria-label="Player#KR1 계정을 연결할 모임원"');
   });

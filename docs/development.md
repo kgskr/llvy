@@ -114,6 +114,8 @@ REPLAY_REPLAY_FILE="/absolute/path/to/match.rofl" npm run test:replay
 
 운영 전체 기기 회수 명령은 `npm run desktop:revoke-all`이다. 기본 실행은 DB에 연결하지 않는 계획 출력이며 적용 조건과 대상 확인 방법은 [전체 기기 회수 명령](desktop-uploader.md#전체-기기-회수-명령)을 따른다. 테스트나 개발 초기화 용도로 실행하지 않는다.
 
+게스트 분류·권한·페이지 경계와 전적 보존은 `src/lib/management-refinements.integration.test.ts`에서, 게스트 등록·해제 후 캐시 갱신은 `npm run test:redis`에서 확인합니다.
+
 업로더 역할 검사는 `src/lib/uploader-role.integration.test.ts`에서 부여·회수·재부여·승격·탈퇴, 웹/desktop 파일 감사, 최초 등록자와 중복 제출자 구분, 영구 삭제 실패 시 롤백, 삭제 후 귀속 보존과 재등록을 확인합니다. `test:auth-postgres`에는 동시 부여, admin/uploader 경쟁, 부여자 회수 중 provider 응답, 회수·승격·탈퇴와 최종 저장의 경합이 포함됩니다. 테스트에서 사용하는 Discord·Blob은 모의이며 실제 PostgreSQL 결과와도 별도로 구분합니다. [업로더 역할 검증](validation/2026-10-19-uploader-role.md)을 참고합니다.
 
 ## 내전 저장 검사

@@ -118,7 +118,9 @@ export function LinkAccountForm({
   accountId,
   accountName,
   members,
+  guest = false,
 }: {
+  guest?: boolean;
   accountId: string;
   accountName: string;
   members: { id: string; name: string }[];
@@ -144,8 +146,13 @@ export function LinkAccountForm({
         disabled={pending}
       >
         <option value="" disabled>
-          모임원 선택…
+          {guest ? "등록 변경…" : "모임원 선택…"}
         </option>
+        {guest ? (
+          <option value="pending">게스트 해제</option>
+        ) : (
+          <option value="guest">게스트</option>
+        )}
         {members.map((member) => (
           <option key={member.id} value={member.id}>
             {member.name}
@@ -153,7 +160,7 @@ export function LinkAccountForm({
         ))}
       </select>
       <button type="submit" className="button" disabled={pending}>
-        {pending ? "연결 중…" : "연결"}
+        {pending ? "저장 중…" : guest ? "변경" : "연결"}
       </button>
       <Feedback state={state} />
     </form>

@@ -50,6 +50,7 @@ export type GameParticipantRow = {
   tagLine: string;
   memberId: string | null;
   memberName: string | null;
+  isGuest: boolean;
 };
 
 export type GameDetail = {
@@ -202,6 +203,7 @@ export async function getGameDetail(id: string): Promise<GameDetail | null> {
       assists: gameParticipants.assists,
       goldEarned: gameParticipants.goldEarned,
       rawStats: gameParticipants.rawStats,
+      isGuest: riotAccounts.isGuest,
       gameName: riotAccounts.gameName,
       tagLine: riotAccounts.tagLine,
       memberId: members.id,

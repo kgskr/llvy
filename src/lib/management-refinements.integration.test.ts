@@ -46,8 +46,15 @@ import {
   setGamePlayedAt,
 } from "./game-mutations";
 import { getGameDetail, listGames } from "./games";
-import { deleteMember } from "./member-mutations";
 import {
+  deleteMember,
+  setGuestAccount,
+  linkAccount,
+  unlinkAccount,
+} from "./member-mutations";
+import {
+  countGuestAccounts,
+  listGuestAccounts,
   countMembers,
   countUnlinkedAccounts,
   listMemberOptions,
@@ -551,4 +558,79 @@ describe("date-only corrections and shared game comments", () => {
       playedAtOverride: null,
     });
   });
+});
+
+describe("guest account classification", () => {
+  it("separates guests, counts active appearances, and preserves history on conversion", async () => {
+    const player = await account("방문자");
+    const active = await game([player.id]);
+    await game([player.id], true);
+    expect(await setGuestAccount(player.id, true)).toBe(true);
+    expect(await unlinkAccount(player.id)).toBe(false);
+    expect(await countGuestAccounts()).toBe(1);
+    expect(await countUnlinkedAccounts()).toBe(0);
+    expect(await listUnlinkedAccounts()).toEqual([]);
+    expect(await listGuestAccounts()).toMatchObject([
+      { id: player.id, gameCount: 1 },
+    ]);
+    expect((await getGameDetail(active.id))?.participants[0]).toMatchObject({
+      isGuest: true,
+      memberId: null,
+    });
+    await setGameExcluded(active.id, true);
+    expect(await listGuestAccounts()).toMatchObject([
+      { id: player.id, gameCount: 0 },
+    ]);
+    await setGameExcluded(active.id, false);
+    expect(await setGuestAccount(player.id, false)).toBe(true);
+    expect(await countUnlinkedAccounts()).toBe(1);
+    await setGuestAccount(player.id, true);
+    const target = await member();
+    await expect(
+      db
+        .update(riotAccounts)
+        .set({ memberId: target.id })
+        .where(eq(riotAccounts.id, player.id)),
+    ).rejects.toThrow();
+    expect(await linkAccount(player.id, target.id)).toBe(true);
+    expect(await setGuestAccount(player.id, true)).toBe(false);
+    expect(await countGuestAccounts()).toBe(0);
+    expect((await getGameDetail(active.id))?.participants[0]).toMatchObject({
+      isGuest: false,
+      memberId: target.id,
+    });
+    expect(
+      await db
+        .select()
+        .from(auditLogs)
+        .where(eq(auditLogs.action, "account.guest_registered")),
+    ).toHaveLength(2);
+    expect(
+      await db
+        .select()
+        .from(auditLogs)
+        .where(eq(auditLogs.action, "account.guest_removed")),
+    ).toHaveLength(1);
+  });
+  it("returns ten guests then one in stable order even without active games", async () => {
+    mocks.token = (await createTestSession("admin")).token;
+    for (let i = 10; i >= 0; i--) {
+      const a = await account("Guest" + String(i).padStart(2, "0"));
+      await setGuestAccount(a.id, true);
+    }
+    expect(await countGuestAccounts()).toBe(11);
+    expect(await listGuestAccounts()).toHaveLength(10);
+    expect(await listGuestAccounts(10)).toMatchObject([
+      { gameName: "Guest10", gameCount: 0 },
+    ]);
+  });
+  it.each(["viewer", "uploader"] as const)(
+    "rejects guest changes by %s",
+    async (role) => {
+      const a = await account("Protected");
+      mocks.token = (await createTestSession(role)).token;
+      await expect(setGuestAccount(a.id, true)).rejects.toThrow(ForbiddenError);
+      expect(await countGuestAccounts()).toBe(0);
+    },
+  );
 });

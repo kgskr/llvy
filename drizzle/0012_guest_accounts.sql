@@ -1,0 +1,2 @@
+ALTER TABLE "riot_accounts" ADD COLUMN "is_guest" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+ALTER TABLE "riot_accounts" ADD CONSTRAINT "riot_accounts_guest_no_member" CHECK (not "riot_accounts"."is_guest" or "riot_accounts"."member_id" is null);

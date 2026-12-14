@@ -69,6 +69,7 @@ import {
   createMember,
   deleteMember,
   linkAccount,
+  setGuestAccount,
   unlinkAccount,
   updateMember,
 } from "./member-mutations";
@@ -1213,7 +1214,7 @@ describe.skipIf(!testUrl)(
           key.includes(`:${role}:`),
         )) {
           const stored = (await redis.get(key))!;
-          if (key.includes(":members:") || key.includes(":game-detail-v2:"))
+          if (key.includes(":members:") || key.includes(":game-detail-v3:"))
             expect(stored).toContain(member.name);
           expect(stored).not.toContain("김**원");
           if (key.includes(":members:") || key.includes(":member-identity:"))
@@ -1266,6 +1267,35 @@ describe.skipIf(!testUrl)(
       await expect(autocompleteStoredNicknames("우리")).rejects.toThrow();
       await expect(resolveNicknameMember("우리 Player#KR1")).rejects.toThrow();
       expect(get).not.toHaveBeenCalled();
+    });
+
+    it("refreshes a warm game detail after guest registration, removal and linking", async () => {
+      const { game, account, member } = await seed();
+      await unlinkAccount(account.id);
+      const participant = async () =>
+        (await getGameDetailReadModel(game.id)).game?.participants[0];
+      expect(await participant()).toMatchObject({
+        isGuest: false,
+        memberId: null,
+      });
+      await setGuestAccount(account.id, true);
+      expect(await participant()).toMatchObject({
+        isGuest: true,
+        memberId: null,
+        gameName: account.gameName,
+      });
+      expect(await searchStoredNicknames("player")).toEqual([]);
+      await setGuestAccount(account.id, false);
+      expect(await participant()).toMatchObject({
+        isGuest: false,
+        memberId: null,
+      });
+      await setGuestAccount(account.id, true);
+      await linkAccount(account.id, member.id);
+      expect(await participant()).toMatchObject({
+        isGuest: false,
+        memberId: member.id,
+      });
     });
 
     it("invalidates member edits, links and deletion across cached read models", async () => {
