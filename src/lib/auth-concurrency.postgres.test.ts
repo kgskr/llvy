@@ -588,13 +588,13 @@ describe.skipIf(!process.env.REPLAY_POSTGRES_TEST_URL)(
       );
       expect(new Set(results.map((r) => r.uploadId)).size).toBe(1);
       expect(new Set(results.map((r) => r.nonce)).size).toBe(1);
-      expect((await sessionInfo(actor)).quota.account.remaining).toBe(29);
+      expect((await sessionInfo(actor)).quota.account.remaining).toBe(59);
     });
     it("shares the final account slot across devices and rolls back losing global debit", async () => {
       const owner = await loginCacheOwner();
       const a = await desktopDevice(owner),
         b = await desktopDevice(owner);
-      for (let i = 0; i < 29; i++) await createPendingUpload("browser", owner);
+      for (let i = 0; i < 59; i++) await createPendingUpload("browser", owner);
       const results = await Promise.allSettled([
         reserveUpload(a.actor, desktopMetadata, "last-slot-key-one"),
         reserveUpload(b.actor, desktopMetadata, "last-slot-key-two"),
@@ -602,7 +602,7 @@ describe.skipIf(!process.env.REPLAY_POSTGRES_TEST_URL)(
       expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
       expect((await sessionInfo(a.actor)).quota).toMatchObject({
         account: { remaining: 0 },
-        global: { remaining: 20 },
+        global: { remaining: 140 },
       });
     });
     it("sorts opposite budget input order and rolls back later audit failures", async () => {
@@ -622,7 +622,7 @@ describe.skipIf(!process.env.REPLAY_POSTGRES_TEST_URL)(
         await expect(
           reserveUpload(actor, desktopMetadata, "rollback-budget-key"),
         ).rejects.toThrow();
-        expect((await sessionInfo(actor)).quota.account.remaining).toBe(30);
+        expect((await sessionInfo(actor)).quota.account.remaining).toBe(60);
         expect(await db.select().from(schema.desktopUploadJobs)).toHaveLength(
           0,
         );

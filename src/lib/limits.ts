@@ -20,8 +20,8 @@ export const LOGIN_THROTTLE_LIMITS: LoginThrottleLimits = {
 
 /** Shared daily reservation budget for this small club. */
 export const UPLOAD_BUDGET = {
-  perAccount: 30,
-  global: 50,
+  perAccount: 60,
+  global: 200,
   windowMs: 24 * 60 * 60 * 1000,
 } as const;
 

@@ -361,12 +361,12 @@ describe("reservations, finalizers and uncertain responses", () => {
       const counters = [
         {
           key: accountKey,
-          count: exhausted === "global" ? 3 : 30,
+          count: exhausted === "global" ? 3 : 60,
           resetAt: new Date(now + (exhausted === "global" ? 60_000 : 10_500)),
         },
         {
           key: "upload:global",
-          count: exhausted === "account" ? 3 : 50,
+          count: exhausted === "account" ? 3 : 200,
           resetAt: new Date(now + (exhausted === "both" ? 45_000 : 10_500)),
         },
       ];
@@ -403,7 +403,7 @@ describe("reservations, finalizers and uncertain responses", () => {
           await consumeRequestBudgets([
             {
               key: exhausted === "global" ? "upload:global" : accountKey,
-              limit: exhausted === "global" ? 50 : 30,
+              limit: exhausted === "global" ? 200 : 60,
               windowMs: 86_400_000,
             },
           ]),
@@ -439,8 +439,8 @@ describe("reservations, finalizers and uncertain responses", () => {
   it("recovers nonce without quota debit, rejects changed input, shares web quotas", async () => {
     const { actor } = await setup();
     expect((await sessionInfo(actor)).quota).toMatchObject({
-      account: { limit: 30, remaining: 30 },
-      global: { limit: 50, remaining: 50 },
+      account: { limit: 60, remaining: 60 },
+      global: { limit: 200, remaining: 200 },
     });
     const binding = await reserveUpload(actor, metadata, "idempotency-key-1");
     expect(await reserveUpload(actor, metadata, "idempotency-key-1")).toEqual(
@@ -449,7 +449,7 @@ describe("reservations, finalizers and uncertain responses", () => {
     await expect(
       reserveUpload(actor, { ...metadata, size: 1 }, "idempotency-key-1"),
     ).rejects.toThrow("idempotency_conflict");
-    for (let i = 0; i < 29; i++)
+    for (let i = 0; i < 59; i++)
       await createPendingUpload("browser", ownerActor);
     await expect(
       reserveUpload(actor, metadata, "idempotency-key-2"),
@@ -458,7 +458,7 @@ describe("reservations, finalizers and uncertain responses", () => {
       (await db.select().from(requestBudgets))
         .filter((r) => r.key.startsWith("upload:"))
         .map((r) => r.count),
-    ).toEqual([30, 30]);
+    ).toEqual([60, 60]);
   });
   it("rolls back budget, pending and job when audit insertion fails", async () => {
     const { actor } = await setup();
@@ -492,7 +492,7 @@ describe("reservations, finalizers and uncertain responses", () => {
     await expect(
       reserveUpload(actor, metadata, "idempotency-key-1"),
     ).rejects.toThrow("reservation_expired");
-    expect((await sessionInfo(actor)).quota.account.remaining).toBe(29);
+    expect((await sessionInfo(actor)).quota.account.remaining).toBe(59);
   });
   it("404 HEAD leaves pending; 503 is not evidence of absence", async () => {
     const { actor } = await setup();
