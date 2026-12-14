@@ -92,12 +92,15 @@ describe("upload form state presentation", () => {
     const html = render([
       { kind: "unknown", message: "저장 여부를 확인할 수 없습니다." },
     ]);
+    expect(html).toContain("업로드 횟수 제한이 없습니다.");
+    expect(html).not.toContain("예약 횟수");
+    const limited = renderToStaticMarkup(<UploadForm quotaEnabled />);
+    expect(limited).toContain("계정당 60회");
+    expect(limited).toContain("서비스 전체 200회");
     const link = html.match(/<a[^>]*href="\/games"[^>]*>/)?.[0];
     expect(link).toContain('target="_blank"');
     expect(link).toContain('rel="noopener noreferrer"');
-    expect(html).toContain(
-      "확인 후 다시 선택하면 예약 횟수가 추가로 사용될 수 있습니다.",
-    );
+    expect(html).toContain("등록되지 않은 파일만 다시 선택하세요.");
     expect(button(html, "실패 파일 재시도")).toBeUndefined();
     expect(button(html, "남은 파일 계속")).toBeUndefined();
   });

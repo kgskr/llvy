@@ -10,7 +10,11 @@ import {
   UPLOAD_BUDGET,
 } from "@/lib/limits";
 import { hashNonce, replayPathname } from "@/lib/pending-upload";
-import { budgetKey, consumeRequestBudgetsInTx } from "@/lib/request-budget";
+import {
+  budgetKey,
+  consumeUploadQuota,
+  uploadQuotaEnabled,
+} from "@/lib/request-budget";
 import { isUuid } from "@/lib/validation";
 import { lockDevice, type DeviceActor } from "./authority";
 import {
@@ -30,11 +34,17 @@ export async function sessionInfo(actor: DeviceActor) {
       budgetKey("upload:account", actor.accountId),
       "upload:global",
     ];
-    const counters = await tx
-      .select()
-      .from(requestBudgets)
-      .where(inArray(requestBudgets.key, keys));
+    const enabled = uploadQuotaEnabled();
+    const counters = enabled
+      ? await tx
+          .select()
+          .from(requestBudgets)
+          .where(inArray(requestBudgets.key, keys))
+      : [];
     function quota(key: string, limit: number) {
+      // Desktop v1 requires nonnegative integers for both fields.
+      if (!enabled)
+        return { limit: 2147483647, remaining: 2147483647, resetAt: null };
       const counter = counters.find((c) => c.key === key && c.resetAt > now);
       return {
         limit,
@@ -87,18 +97,7 @@ export async function reserveUpload(
         throw new DesktopError("reservation_expired", 409);
       return binding(existing);
     }
-    await consumeRequestBudgetsInTx(tx, [
-      {
-        key: budgetKey("upload:account", actor.accountId),
-        limit: UPLOAD_BUDGET.perAccount,
-        windowMs: UPLOAD_BUDGET.windowMs,
-      },
-      {
-        key: "upload:global",
-        limit: UPLOAD_BUDGET.global,
-        windowMs: UPLOAD_BUDGET.windowMs,
-      },
-    ]);
+    await consumeUploadQuota(tx, actor.accountId);
     const id = crypto.randomUUID(),
       nonce = reservationNonce(device.id, id),
       pathname = replayPathname(id),

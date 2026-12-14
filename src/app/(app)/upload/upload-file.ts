@@ -281,7 +281,7 @@ export async function uploadFile(
     if (stage === "processing") return unknownOutcome();
     return failed(
       stage === "reserving"
-        ? "업로드 준비 응답을 받지 못했습니다. 연결을 확인하세요. 예약 횟수가 이미 사용되었을 수 있습니다."
+        ? "업로드 준비 응답을 받지 못했습니다. 연결을 확인하세요. 업로드 예약이 이미 생성되었을 수 있습니다."
         : "파일 전송을 완료하지 못했거나 대기 시간이 초과되었습니다. 연결과 로그인 상태를 확인한 뒤 다시 시도하세요.",
     );
   }

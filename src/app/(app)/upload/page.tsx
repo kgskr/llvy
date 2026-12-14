@@ -6,6 +6,7 @@ import {
   UnauthorizedError,
 } from "@/lib/session";
 
+import { uploadQuotaEnabled } from "@/lib/request-budget";
 import UploadForm from "./upload-form";
 
 export const dynamic = "force-dynamic";
@@ -18,5 +19,5 @@ export default async function UploadPage() {
     if (error instanceof ForbiddenError) redirect("/games");
     throw error;
   }
-  return <UploadForm />;
+  return <UploadForm quotaEnabled={uploadQuotaEnabled()} />;
 }

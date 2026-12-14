@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import {
   afterAll,
+  afterEach,
   beforeAll,
   beforeEach,
   describe,
@@ -37,6 +38,7 @@ import {
 
 beforeAll(migrateTestDatabase, 30_000);
 beforeEach(resetTestDatabase);
+afterEach(() => vi.unstubAllEnvs());
 afterAll(() => client.close());
 
 describe("pending upload persistence", () => {
@@ -126,6 +128,7 @@ describe("pending upload persistence", () => {
   });
 
   it("enforces the account budget across concurrent reservations", async () => {
+    vi.stubEnv("UPLOAD_QUOTA_ENABLED", "true");
     const attempts = await Promise.allSettled(
       Array.from({ length: 65 }, () =>
         createPendingUpload("one-session", ownerActor),
@@ -147,6 +150,7 @@ describe("pending upload persistence", () => {
   });
 
   it("keeps an existing ten-use window, permits fifty additional reservations and rolls back the 61st", async () => {
+    vi.stubEnv("UPLOAD_QUOTA_ENABLED", "true");
     const resetAt = new Date(Date.now() + 60_000);
     const key = budgetKey("upload:account", ownerActor.accountId);
     await db.insert(requestBudgets).values([
@@ -169,6 +173,7 @@ describe("pending upload persistence", () => {
   });
 
   it("permits the 200th global reservation and rolls back the account debit on the next", async () => {
+    vi.stubEnv("UPLOAD_QUOTA_ENABLED", "true");
     const resetAt = new Date(Date.now() + 60_000);
     await db
       .insert(requestBudgets)
@@ -189,6 +194,7 @@ describe("pending upload persistence", () => {
   });
 
   it("bounds total reservations even when a user creates fresh sessions", async () => {
+    vi.stubEnv("UPLOAD_QUOTA_ENABLED", "true");
     for (let i = 0; i < 5; i++) {
       const actor = await createTestSession("admin");
       for (let j = 0; j < 40; j++)

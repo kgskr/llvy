@@ -4,7 +4,7 @@
 
 변경 전 `src/lib/limits.ts`와 `pending-upload-store.ts` 기준으로 계정당 10회, 전체 50회의 24시간 고정 창 예약 예산을 사용한다. 성공 건수가 아닌 예약 시도가 예산을 소비하며, 예약 후 실패·포기·중복에도 반환하지 않는다. 웹과 desktop은 같은 계정/전체 예산을 사용한다. 웹 429 응답에는 정확한 잔여량·재시도 시각이 없다.
 
-예약 한도를 24시간 계정당 60회·전체 200회로 올린다. 고정 창과 차감 방식은 유지한다.
+예약 횟수 제한은 기본 해제한다. 아래 60회·200회 정책과 차감 관련 설명은 UPLOAD_QUOTA_ENABLED=true일 때만 적용한다. 해제 중에는 이전 사용량을 조회·차감하지 않고 데스크톱 v1 호환을 위해 limit과 remaining에 2147483647, resetAt에 null을 반환한다. 고정 창과 차감 방식은 유지한다.
 
 현재 코드의 `canUpload`는 uploader/admin/owner를 허용한다. 정식 `replay-upload` 명세의 이전 역할 표현은 활성 `add-uploader-role` 및 `add-desktop-replay-upload-api` 델타와 함께 해석해야 한다. 웹 큐는 별도 `web-multi-replay-upload` capability에, 계정 한도 상향은 이 change의 `blob-processing-ownership` 델타에 기록한다. 활성 desktop 명세는 공통 예산 정책을 참조한다. 하드닝 계획에 남아 있던 동일 예산의 `ADDED` 블록은 이미 정식 명세에 반영되어 있으므로 활성 델타에서 제외하고, 아래 동기화 순서에 따라 계정 60회·전체 200회 정책의 소유권을 이 change에 둔다.
 

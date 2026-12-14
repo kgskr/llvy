@@ -352,9 +352,52 @@ describe("desktop authorization and isolation", () => {
   });
 });
 describe("reservations, finalizers and uncertain responses", () => {
+  it.each([undefined, "false"])(
+    "ignores exhausted web and desktop counters when enabled is %s",
+    async (value) => {
+      vi.stubEnv("UPLOAD_QUOTA_ENABLED", value);
+      const { actor } = await setup();
+      const keys = [
+        budgetKey("upload:account", actor.accountId),
+        "upload:global",
+      ];
+      const counters = keys.map((key) => ({
+        key,
+        count: 200,
+        resetAt: new Date(Date.now() + 60000),
+      }));
+      await db.insert(requestBudgets).values(counters);
+      await createPendingUpload("browser", ownerActor);
+      const first = await reserveUpload(actor, metadata, "quota-disabled-test");
+      expect(
+        await reserveUpload(actor, metadata, "quota-disabled-test"),
+      ).toEqual(first);
+      const unlimited = {
+        limit: 2147483647,
+        remaining: 2147483647,
+        resetAt: null,
+      };
+      expect((await sessionInfo(actor)).quota).toMatchObject({
+        account: unlimited,
+        global: unlimited,
+      });
+      for (const counter of counters)
+        expect(
+          (
+            await db
+              .select()
+              .from(requestBudgets)
+              .where(eq(requestBudgets.key, counter.key))
+          )[0],
+        ).toMatchObject(counter);
+      vi.stubEnv("UPLOAD_QUOTA_ENABLED", "true");
+      expect((await sessionInfo(actor)).quota.account.remaining).toBe(0);
+    },
+  );
   it.each(["account", "global", "both"])(
     "uses the rejecting %s window reset and rolls back all reservation writes",
     async (exhausted) => {
+      vi.stubEnv("UPLOAD_QUOTA_ENABLED", "true");
       const { actor, tokens } = await setup();
       const now = Date.now();
       const accountKey = budgetKey("upload:account", actor.accountId);
@@ -437,6 +480,7 @@ describe("reservations, finalizers and uncertain responses", () => {
   );
 
   it("recovers nonce without quota debit, rejects changed input, shares web quotas", async () => {
+    vi.stubEnv("UPLOAD_QUOTA_ENABLED", "true");
     const { actor } = await setup();
     expect((await sessionInfo(actor)).quota).toMatchObject({
       account: { limit: 60, remaining: 60 },
@@ -461,6 +505,7 @@ describe("reservations, finalizers and uncertain responses", () => {
     ).toEqual([60, 60]);
   });
   it("rolls back budget, pending and job when audit insertion fails", async () => {
+    vi.stubEnv("UPLOAD_QUOTA_ENABLED", "true");
     const { actor } = await setup();
     await client.exec(
       "ALTER TABLE audit_logs ADD CONSTRAINT fail_reserve CHECK (action <> 'replay.reserved')",
@@ -481,6 +526,7 @@ describe("reservations, finalizers and uncertain responses", () => {
     }
   });
   it("keeps day-eight idempotency tombstones without file details or new debits", async () => {
+    vi.stubEnv("UPLOAD_QUOTA_ENABLED", "true");
     const { actor } = await setup();
     const b = await reserveUpload(actor, metadata, "idempotency-key-1");
     await db

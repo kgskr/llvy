@@ -580,6 +580,7 @@ describe.skipIf(!process.env.REPLAY_POSTGRES_TEST_URL)(
       ).not.toBeNull();
     });
     it("serializes identical desktop reservation keys without a second budget debit", async () => {
+      vi.stubEnv("UPLOAD_QUOTA_ENABLED", "true");
       const { actor } = await desktopDevice(await loginCacheOwner());
       const results = await Promise.all(
         Array.from({ length: 4 }, () =>
@@ -591,6 +592,7 @@ describe.skipIf(!process.env.REPLAY_POSTGRES_TEST_URL)(
       expect((await sessionInfo(actor)).quota.account.remaining).toBe(59);
     });
     it("shares the final account slot across devices and rolls back losing global debit", async () => {
+      vi.stubEnv("UPLOAD_QUOTA_ENABLED", "true");
       const owner = await loginCacheOwner();
       const a = await desktopDevice(owner),
         b = await desktopDevice(owner);
@@ -606,6 +608,7 @@ describe.skipIf(!process.env.REPLAY_POSTGRES_TEST_URL)(
       });
     });
     it("sorts opposite budget input order and rolls back later audit failures", async () => {
+      vi.stubEnv("UPLOAD_QUOTA_ENABLED", "true");
       const a = { key: "order-a", limit: 10, windowMs: 60000 },
         b = { key: "order-b", limit: 10, windowMs: 60000 };
       expect(

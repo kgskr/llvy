@@ -6,13 +6,9 @@ import { db } from "@/db";
 import type { Actor } from "@/lib/auth";
 import { appendAudit, auditFilename, withUploadTransaction } from "@/lib/audit";
 import { auditLogs, pendingUploads, type PendingUpload } from "@/db/schema";
-import { PENDING_UPLOAD_TTL_MS, UPLOAD_BUDGET } from "@/lib/limits";
+import { PENDING_UPLOAD_TTL_MS } from "@/lib/limits";
 import { generateNonce, hashNonce, replayPathname } from "@/lib/pending-upload";
-import {
-  budgetKey,
-  consumeRequestBudgetsInTx,
-  BudgetExceeded,
-} from "@/lib/request-budget";
+import { consumeUploadQuota, BudgetExceeded } from "@/lib/request-budget";
 import { matchesUploadActor } from "@/lib/upload-actor";
 import { lockReplayPolicy } from "@/lib/replay-policy";
 
@@ -35,18 +31,7 @@ export async function createPendingUpload(
   const pathname = replayPathname(uploadId);
   await withUploadTransaction(actor, async (tx) => {
     await lockReplayPolicy(tx);
-    await consumeRequestBudgetsInTx(tx, [
-      {
-        key: budgetKey("upload:account", actor.accountId),
-        limit: UPLOAD_BUDGET.perAccount,
-        windowMs: UPLOAD_BUDGET.windowMs,
-      },
-      {
-        key: "upload:global",
-        limit: UPLOAD_BUDGET.global,
-        windowMs: UPLOAD_BUDGET.windowMs,
-      },
-    ]);
+    await consumeUploadQuota(tx, actor.accountId);
 
     await tx.insert(pendingUploads).values({
       id: uploadId,

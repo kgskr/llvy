@@ -6,6 +6,7 @@ import { eq, sql } from "drizzle-orm";
 
 import { db } from "@/db";
 import type { DbTransaction } from "@/lib/audit";
+import { UPLOAD_BUDGET } from "./limits";
 import { requestBudgets } from "@/db/schema";
 
 export type Budget = { key: string; limit: number; windowMs: number };
@@ -74,4 +75,24 @@ export async function consumeRequestBudgetsInTx(
       throw new BudgetExceeded(counter?.resetAt);
     }
   }
+}
+
+export function uploadQuotaEnabled() {
+  return process.env.UPLOAD_QUOTA_ENABLED === "true";
+}
+
+export async function consumeUploadQuota(tx: DbTransaction, accountId: string) {
+  if (!uploadQuotaEnabled()) return;
+  await consumeRequestBudgetsInTx(tx, [
+    {
+      key: budgetKey("upload:account", accountId),
+      limit: UPLOAD_BUDGET.perAccount,
+      windowMs: UPLOAD_BUDGET.windowMs,
+    },
+    {
+      key: "upload:global",
+      limit: UPLOAD_BUDGET.global,
+      windowMs: UPLOAD_BUDGET.windowMs,
+    },
+  ]);
 }

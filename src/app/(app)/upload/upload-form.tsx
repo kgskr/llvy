@@ -36,7 +36,9 @@ function statusLabel(state: UploadState): string {
   }
 }
 
-export default function UploadForm() {
+export default function UploadForm({
+  quotaEnabled = false,
+}: { quotaEnabled?: boolean } = {}) {
   const [queue] = useState(() => new UploadQueue());
   const { items, busy, notice } = useSyncExternalStore(
     queue.subscribe,
@@ -91,10 +93,16 @@ export default function UploadForm() {
           </p>
         </div>
         <p className="form-note">
-          업로드 예약은 24시간 창 기준 계정당 {UPLOAD_BUDGET.perAccount}회,
-          서비스 전체 {UPLOAD_BUDGET.global}회까지입니다. 웹과 데스크톱의
-          사용량을 합산하며, 실패·중복도 예약 횟수를 사용합니다. 선택한 개수만큼
-          업로드할 수 있다는 뜻은 아닙니다.
+          {quotaEnabled ? (
+            <>
+              업로드 예약은 24시간 창 기준 계정당 {UPLOAD_BUDGET.perAccount}회,
+              서비스 전체 {UPLOAD_BUDGET.global}회까지입니다. 웹과 데스크톱의
+              사용량을 합산하며, 실패·중복도 예약 횟수를 사용합니다. 선택한
+              개수만큼 업로드할 수 있다는 뜻은 아닙니다.
+            </>
+          ) : (
+            "계정별·서비스 전체 업로드 횟수 제한이 없습니다."
+          )}
         </p>
         <p className="form-note" id="upload-lifetime-note">
           새로고침·페이지 이동·재로그인 시 선택 목록과 결과는 복원되지 않습니다.
@@ -177,7 +185,9 @@ export default function UploadForm() {
                   <Link href="/games" target="_blank" rel="noopener noreferrer">
                     경기 목록 확인 (새 탭)
                   </Link>{" "}
-                  · 확인 후 다시 선택하면 예약 횟수가 추가로 사용될 수 있습니다.
+                  {quotaEnabled
+                    ? "· 확인 후 다시 선택하면 예약 횟수가 추가로 사용될 수 있습니다."
+                    : "· 등록되지 않은 파일만 다시 선택하세요."}
                 </p>
               )}
             </li>

@@ -4,7 +4,7 @@
 
 The system SHALL expose desktop authentication and upload operations under `/api/desktop/v1/` with dedicated bearer authentication, stable JSON errors and `private, no-store` responses. Each handler and underlying service SHALL enforce its own required authority/scope. Proxy routing SHALL explicitly delegate this namespace without exempting protected handlers from authentication. Existing web URLs, cookies, upload request/response DTOs and behaviors SHALL remain compatible. A capability/session response SHALL describe supported protocol, current account and upload constraints.
 
-The session response SHALL include an advisory quota snapshot with `asOf` and account/global `limit`, `remaining` and `resetAt` values derived from the existing fixed-window counters. An inactive window SHALL have a null reset time and expired counters SHALL NOT reduce current availability. This read SHALL NOT consume quota or reserve capacity. Each reservation transaction SHALL remain authoritative under concurrent web/device traffic.
+The session response SHALL include an advisory quota snapshot with `asOf` and account/global `limit`, `remaining` and `resetAt` values derived from the existing fixed-window counters when quotas are enabled. With quotas disabled, both limit and remaining SHALL be 2147483647 for v1 compatibility and resetAt SHALL be null. All quota debit and exhaustion requirements below apply only while quotas are enabled. An inactive window SHALL have a null reset time and expired counters SHALL NOT reduce current availability. This read SHALL NOT consume quota or reserve capacity. Each reservation transaction SHALL remain authoritative under concurrent web/device traffic.
 
 #### Scenario: Old web client uploads after deployment
 
