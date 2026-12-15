@@ -31,6 +31,7 @@ Node.js 24.x에서 `npm ci`로 의존성을 설치합니다.
 모의 처리합니다. 별도 서비스 자격증명 없이 `npm run check`를 실행할 수 있습니다.
 
 `test:desktop-build`는 `npm run build` 이후 생성된 승인 페이지와 Server Action을 실행해 요청 ID 전달, 승인·거절 리다이렉트, 세션·CSRF 거부 전 저장 차단을 확인합니다. Next.js 컴파일 과정의 closure 누락을 잡기 위해 실제 빌드 factory를 사용하되 인증·DB 의존성은 격리된 모의 구현입니다. 빌드 형식이 바뀌어 대상을 찾지 못하면 건너뛰지 않고 실패합니다. 실제 Windows·Discord·Blob 연동 검증을 대신하지 않습니다.
+프로덕션 빌드에서 테스트가 모듈을 식별하고 모의 의존성을 연결할 수 있도록 `next.config.ts`에서 `experimental.turbopackMangleExportNames`를 `false`로 설정합니다.
 
 `test:integration`은 일부 DB 테스트만 실행합니다. 전체 테스트는 `npm test`로 실행하세요.
 실제 PostgreSQL·Redis 연결이나 리플레이 파일이 필요한 테스트는 해당 설정이 없으면
